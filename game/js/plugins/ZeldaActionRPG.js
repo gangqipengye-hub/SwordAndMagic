@@ -1827,8 +1827,20 @@
             return _Game_Player_moveByInput.call(this);
         }
         if (newDash) $gameMap.performHeroDash(direction);
-        // A late turn can land after the final dodge tile, without steering the dodge itself.
-        if ($gameMap._arpgDashFrames > 0 && $gameMap._arpgDashSteps > 0) return;
+        // A direction tapped anywhere in the roll is for the landing, not the roll.
+        if ($gameMap._arpgDashFrames > 0) {
+            if ($gameTemp.isDestinationValid()) {
+                $gameTemp._arpgTurnFrames = 0;
+            } else if (changedDirection) {
+                if (direction === $gameMap._arpgDashDir) {
+                    $gameTemp._arpgTurnFrames = 0;
+                } else {
+                    $gameTemp._arpgTurnDirection = direction;
+                    $gameTemp._arpgTurnFrames = TURN_BUFFER_FRAMES;
+                }
+            }
+            return;
+        }
         if (this.isMoving() && changedDirection && direction !== strideDirection(this)) {
             $gameTemp._arpgTurnDirection = direction;
             $gameTemp._arpgTurnFrames = TURN_BUFFER_FRAMES;
