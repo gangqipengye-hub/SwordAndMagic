@@ -365,6 +365,34 @@
                     Number($gameSwitches.value(99));
                 return { text: logs === 3 ? '经维护门去找秦禾' : '收下三站原记 (' + logs + '/3)', ready: false };
             }
+        },
+        {
+            id: 14,
+            title: '第五章 · 夜签空栏',
+            giver: '北堤医棚',
+            acceptSwitch: 100,
+            completeSwitch: 101,
+            reward: '夜签补写核验',
+            description: '追查高台药车的放行记录，向岑望核对「人员已清」的笔迹和用途。',
+            getProgressInfo: function() {
+                if ($gameSwitches.value(101)) return { text: '夜签补写已归档', ready: true };
+                if ($gameMap.mapId() === 21) {
+                    var readOrder = $gameSwitches.value(107);
+                    return { text: readOrder ? '向岑望核对补写经过' : '查右桌的高台补药签', ready: readOrder };
+                }
+                if ($gameVariables.value(11) === 1) {
+                    if ($gameSwitches.value(102)) return { text: '带校样从北门进值房', ready: false };
+                    var filled = [22, 23, 24, 25].filter(function(id) { return $gameVariables.value(id) > 0; }).length;
+                    var time = ['', '21:12', '21:24', '21:27', '21:30'][$gameVariables.value(21)];
+                    var proof = time ? '手持 ' + time + ' · ' + filled + '/4' :
+                        filled === 4 ? '用手摇校印机试印' : '排四块字模 (' + filled + '/4)';
+                    return { text: proof, ready: false };
+                }
+                if (!$gameSwitches.value(103)) return { text: '到值房副库领取侧照灯', ready: false };
+                var traces = Number($gameSwitches.value(104)) + Number($gameSwitches.value(105)) +
+                    Number($gameSwitches.value(106));
+                return { text: traces === 3 ? '从侧门去值房问岑望' : '侧照拓印 (' + traces + '/3)', ready: false };
+            }
         }
     ];
 

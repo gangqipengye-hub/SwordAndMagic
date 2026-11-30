@@ -15,6 +15,7 @@ RAMP, RELAY, WARD = 16, 17, 18
 RAMP_NAME = "北堤·接运坡"
 RELAY_NAME = "北堤·三站联络亭"
 WARD_NAME = "北堤医棚"
+WARD_FOLLOWUP = "医棚夜签旧夹"
 QIN = ("医师秦禾", "People1", 5)
 YU = ("堤工余舟", "People2", 4)
 LOAD_ZONE, HIGH_ZONE = 81, 82
@@ -236,21 +237,21 @@ def ward_map(template):
     return ward
 
 
-def enable_plugin():
+def enable_plugin(name="DikeFieldwork", description="北堤担架推演与三站联络线路"):
     js = DATA.parent / "js"
-    if not (js / "plugins" / "DikeFieldwork.js").is_file():
-        raise FileNotFoundError("Copy the DikeFieldwork plugin into the editable game first")
+    if not (js / "plugins" / (name + ".js")).is_file():
+        raise FileNotFoundError(f"Copy the {name} plugin into the editable game first")
     manifest = js / "plugins.js"
     source = manifest.read_text(encoding="utf-8-sig")
     begin, end = source.index("[", source.index("var $plugins")), source.rindex("]") + 1
     plugins = json.loads(source[begin:end])
-    item = next((entry for entry in plugins if entry["name"] == "DikeFieldwork"), None)
+    item = next((entry for entry in plugins if entry["name"] == name), None)
     if item and item["status"]:
         return False
     if item:
         item["status"] = True
     else:
-        plugins.append({"name": "DikeFieldwork", "status": True, "description": "北堤担架推演与三站联络线路",
+        plugins.append({"name": name, "status": True, "description": description,
                         "parameters": {}})
     manifest.write_text(source[:begin] + "[\n" + ",\n".join(
         json.dumps(entry, ensure_ascii=False, separators=(",", ":")) for entry in plugins
@@ -276,9 +277,15 @@ def build():
     for id_, name in ((RAMP, RAMP_NAME), (RELAY, RELAY_NAME), (WARD, WARD_NAME)):
         add_map_info(infos, id_, name, parent_id=2)
     guild_case(guild)
+    ward = ward_map(template)
+    ward_file = f"Map{WARD:03}.json"
+    if (DATA / ward_file).is_file():
+        followup = next((e for e in load(ward_file)["events"] if e and e["name"] == WARD_FOLLOWUP), None)
+        if followup:
+            event(ward, WARD_FOLLOWUP, followup["x"], followup["y"], *followup["pages"], note=followup["note"])
     files = {
         "Map002.json": guild, "MapInfos.json": infos, "Map016.json": ramp_map(template),
-        "Map017.json": relay_map(template), "Map018.json": ward_map(template),
+        "Map017.json": relay_map(template), ward_file: ward,
     }
     changed = ["plugins.js"] if enable_plugin() else []
     changed.extend(name for name, value in files.items() if save(name, value))

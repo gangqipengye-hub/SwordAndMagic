@@ -1,13 +1,13 @@
-# SwordAndMagic v4.7 development handoff
+# SwordAndMagic v4.8 development handoff
 
-The private repository contains the game's story scripts, project plugins, event builders, and playtests. Chapter 4, 《那晚的三副担架》, starts with 《三站回音》 after the Chapter 3 case closes. The public route opens the stretcher drill on the North Dike, and the sealed route opens the relay station and its three original records.
+The private repository contains the game's story scripts, project plugins, event builders, and playtests. Chapter 5, 《夜签空栏》, picks up the North Dike investigation in the ward. The public addendum opens the movable-type timeline at the printing office, and the three-station receipts open the sidelight rubbings in the duty archive.
 
 ## Local development
 
-1. Start from a licensed, editable v4.6 project. In a separate working directory, place the complete project in `game/` alongside these `tools/` and story files.
-2. Overlay the four project-specific files under `game/js/plugins/`. Keep the full project's engine, assets and plugin configuration in place.
-3. From the working directory, run `python tools/build_north_dike.py`. This applies the River Replies events, generates Maps 016–018, updates the guild docket and enables `DikeFieldwork` in the local plugin manifest. Run the same command after editing a source event.
-4. In the guild after closing Chapter 3, open the old docket and choose 「处理新到的回执」. Finish the replies, then open 「北堤医棚案卷」. Walk into the stretcher to push it in the public route. Use E on the relay joints and receivers in the sealed route.
+1. Place a licensed, editable v4.7 project in `game/` alongside these `tools/` and story files. Overlay the project-specific files under `game/js/plugins/`. Keep the full project's engine, assets and plugin configuration in place.
+2. From a v4.6 base, run `python tools/build_north_dike.py` first to apply 《三站回音》, generate Maps 016–018, and register `DikeFieldwork`.
+3. Run `python tools/build_closure_chapter.py` to generate Maps 019–021, add the ward clue and guild docket, and enable `NightLedger`. Rerun the corresponding builder after editing a source event.
+4. Finish Chapter 4 and open 「医棚夜签旧夹」 in the North Dike ward. The guild's 「夜签案卷」 can also lead you to the ward. In the public route, carry the types to the four trays and use the press. In the sealed route, pick up the lamp and aim from two tiles away before taking each rubbing with E.
 
 ## Verification
 
@@ -16,6 +16,7 @@ Run `python tools/test_river_replies.py` for the event logic. The browser playte
 ```text
 python tools/playtest_sluice_chapter.py path-to-game-or-www
 python tools/playtest_north_dike.py path-to-game-or-www
+python tools/playtest_closure_chapter.py path-to-game-or-www
 python tools/verify_mv_release.py path-to-packaged-www path-to-release-zip
 ```
 

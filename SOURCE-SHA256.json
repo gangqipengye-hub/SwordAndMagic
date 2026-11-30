@@ -6,7 +6,7 @@
   "tools/playtest_bell_mainline.py": "808291e6d4ba8358264c438314de932e163e63ef33af08c3569e31485939bf17",
   "tools/playtest_sluice_chapter.py": "a57ef451dcf9518d933ee25bd85ae2d5ef04f6933671b29396776c394f41fbbe",
   "game/js/plugins/ArchiveSearchlights.js": "9069ba0d30585d70becd74d784117f217862bfafb2b299819c1df33d62ba6a9d",
-  "game/js/plugins/SimpleQuestTracker.js": "ce682419bf409179d6a053d1733bcdfbba7bc9ea88af4a80647d3e0af74f7b2a",
+  "game/js/plugins/SimpleQuestTracker.js": "0017f5f60d1d16fadd354727d8871a21fc1d3b90fd409596755838b8463cac79",
   "game/js/plugins/ZeldaActionRPG.js": "ee03ba0e087295a507ed1bad97f9865a6f39614ee7eca6688c3bc61d70990cf0",
   "剧本-那晚没有钟声.md": "c2fbb3cf00b3e4c8263f11aacb91e43e65c551ffd7c069135869d13c10d5dba0",
   "剧本-王都回执.md": "778043b09bcdb9e18699ccdc8614bca4424da4a40cc801df21942bb2792970d4",
@@ -16,8 +16,12 @@
   "tools/verify_mv_release.py": "9ec5fd25c3459767f40fdbfe3d632dbb9df13dd535816bde61d84256b01ce628",
   "剧本-三站回音.md": "005aa7398a8121fd504113b2458e0c59a9eb893dfbcb2516894fed78f0e676ce",
   "game/js/plugins/DikeFieldwork.js": "ad68282b7251bf27073a9dd7cebadb74ac58e394204dbc23ffd0c12a8bb7d68e",
-  "tools/build_north_dike.py": "c8452a93c678d7690f4d7f7a3efa9dadefae5e90b4c5eab5b27bdf60a7615047",
+  "tools/build_north_dike.py": "d742bf43eea9b7ed8607a97b40f91b71c8fbe7f0ac0c29f7a7c97329e5366b01",
   "tools/playtest_north_dike.py": "558ac909ac32b36397393e1ac1e752cb51b33d2fe56f11e147ac39dc7b502369",
-  "剧本-那晚的三副担架.md": "2651f9a6921f635cb82ac60c51f2dee696d66a676fbbedde1b603e2229532707",
-  "tools/playtest_dike_migration.py": "bd8b55eab08015b4855465523cdcd8a01c6e1be5ed8faffe68a7c6540b088b83"
+  "剧本-那晚的三副担架.md": "a5410ea3e583d646300e0c8aca5ddb9f7ad2cd381760b88c72062e2e01589e5c",
+  "tools/playtest_dike_migration.py": "bd8b55eab08015b4855465523cdcd8a01c6e1be5ed8faffe68a7c6540b088b83",
+  "game/js/plugins/NightLedger.js": "3862a25d04f6bcedaa15280f0c6fe2ae7352bfd21feed4f95a4f41b4084733c9",
+  "tools/build_closure_chapter.py": "c6f6d76165e335450a8a4c02e19778fd62f7059e7f8218bb80c463a8f6282741",
+  "tools/playtest_closure_chapter.py": "925e2a2adac813d7fe4bd9f8f1fb49b568d6ba82f506cb5ef16efc2de107f5ea",
+  "剧本-夜签空栏.md": "cbb77ad86918fa3aa8b37809dcf1e3680d97094c22f99c236f64eb0bf9e186df"
 }
