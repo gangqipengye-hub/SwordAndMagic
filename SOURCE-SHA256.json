@@ -18,5 +18,6 @@
   "game/js/plugins/DikeFieldwork.js": "ad68282b7251bf27073a9dd7cebadb74ac58e394204dbc23ffd0c12a8bb7d68e",
   "tools/build_north_dike.py": "c8452a93c678d7690f4d7f7a3efa9dadefae5e90b4c5eab5b27bdf60a7615047",
   "tools/playtest_north_dike.py": "558ac909ac32b36397393e1ac1e752cb51b33d2fe56f11e147ac39dc7b502369",
-  "剧本-那晚的三副担架.md": "2651f9a6921f635cb82ac60c51f2dee696d66a676fbbedde1b603e2229532707"
+  "剧本-那晚的三副担架.md": "2651f9a6921f635cb82ac60c51f2dee696d66a676fbbedde1b603e2229532707",
+  "tools/playtest_dike_migration.py": "bd8b55eab08015b4855465523cdcd8a01c6e1be5ed8faffe68a7c6540b088b83"
 }

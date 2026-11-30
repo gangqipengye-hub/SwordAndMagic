@@ -19,4 +19,12 @@ python tools/playtest_north_dike.py path-to-game-or-www
 python tools/verify_mv_release.py path-to-packaged-www path-to-release-zip
 ```
 
+For cross-version regression, keep the v4.6 and v4.7 builds separate and run:
+
+```text
+python tools/playtest_dike_migration.py path-to-v4.6-www path-to-v4.7-www
+```
+
+This generates two post-case saves in an isolated v4.6 browser and transfers them in memory to fresh v4.7 browser sessions. It walks to the public-route worker, then walks the sealed route from the relay entrance through all five joints, the three record stations and the ward ending. No personal save is used.
+
 `SOURCE-SHA256.json` records SHA-256 hashes of source files as stored in Git. The Windows builds, RPG Maker runtime, third-party assets and personal saves stay in local working copies.
