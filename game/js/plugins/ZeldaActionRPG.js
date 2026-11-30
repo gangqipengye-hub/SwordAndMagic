@@ -40,6 +40,8 @@
     var params = PluginManager.parameters('ZeldaActionRPG');
     var SWORD_COOLDOWN = Number(params['SwordCooldown'] || 16);
     var INVINCIBLE_FRAMES = Number(params['InvincibleFrames'] || 45);
+    var TURN_BUFFER_FRAMES = 8;
+    var DASH_TILES = 2;
 
     // 键位映射：WASD 移动，J/空格挥剑与蓄力，K魔法，L举盾，Shift闪避，Q切法，H喝药，E对话，N雷达
     Input.keyMapper[87] = 'up';           // W
@@ -169,6 +171,7 @@
         var _DataManager_extractSaveContents = DataManager.extractSaveContents;
         DataManager.extractSaveContents = function(contents) {
             _DataManager_extractSaveContents.call(this, contents);
+            restoreLegacyMovement();
             var hero = $gameActors._data[1];
             var baseHero = $dataActors[1];
             if (!hero || !baseHero) return;
@@ -722,6 +725,7 @@
     //=========================================================================
     var _Game_Map_setup = Game_Map.prototype.setup;
     Game_Map.prototype.setup = function(mapId) {
+        this.releaseHeroGuard();
         _Game_Map_setup.call(this, mapId);
         this._arpgProjectiles = [];
         this._arpgSlashes = [];
@@ -736,6 +740,7 @@
         this._arpgDashCd = 0;
         this._arpgDashFrames = 0;
         this._arpgDashDir = 2;
+        this._arpgDashSteps = 0;
         this._arpgInvincible = 0;
         this._arpgHitstop = 0;
         this._arpgShakeFrames = 0;
@@ -745,6 +750,7 @@
         this._arpgChargeFrames = 0;
         this._arpgGuarding = false;
         this._arpgGuardFrames = 0;
+        this._arpgGuardWasFixed = false;
         this._arpgCombo = 0;
         this._arpgComboTimer = 0;
         this._arpgHudDirty = true;
@@ -779,8 +785,9 @@
         if (this.isEventRunning()) {
             this._arpgHitstop = 0;
             this._arpgChargeFrames = 0;
-            this._arpgGuarding = false;
-            this._arpgGuardFrames = 0;
+            this.releaseHeroGuard();
+            this._arpgDashFrames = 0;
+            this._arpgDashSteps = 0;
         } else if (sceneActive && this._arpgHitstop > 0) {
             this._arpgHitstop--;
             return;
@@ -807,12 +814,8 @@
 
         // 冲刺闪避位移与残影
         if (this._arpgDashFrames > 0) {
-            this._arpgDashFrames--;
-            var dv = dirVec(this._arpgDashDir);
-            if ($gamePlayer && !$gamePlayer.isMoving() && $gamePlayer.canPass($gamePlayer.x, $gamePlayer.y, this._arpgDashDir)) {
-                $gamePlayer.setMoveSpeed(6);
-                $gamePlayer.moveStraight(this._arpgDashDir);
-            }
+            this._arpgDashFrames++;
+            this.advanceHeroDash();
             if (this._arpgDashFrames % 3 === 0) {
                 this._arpgAfterimages.push({
                     uid: this.nextArpgUid(),
@@ -822,9 +825,6 @@
                     life: 12,
                     maxLife: 12
                 });
-            }
-            if (this._arpgDashFrames === 0 && $gamePlayer && typeof $gamePlayer.setMoveSpeed === 'function') {
-                $gamePlayer.setMoveSpeed(4);
             }
         }
 
@@ -1157,14 +1157,37 @@
         }
     };
 
-    Game_Map.prototype.performHeroDash = function() {
-        if (this._arpgDashCd > 0 || this._arpgDashFrames > 0) return;
-        this._arpgDashCd = 34;
-        this._arpgDashFrames = 10;
-        this._arpgDashDir = $gamePlayer.direction();
-        this._arpgInvincible = Math.max(this._arpgInvincible, 13);
+    Game_Map.prototype.releaseHeroGuard = function() {
+        if (!this._arpgGuarding) return;
+        $gamePlayer.setDirectionFix(Boolean(this._arpgGuardWasFixed));
         this._arpgGuarding = false;
         this._arpgGuardFrames = 0;
+    };
+
+    Game_Map.prototype.advanceHeroDash = function() {
+        if ($gamePlayer.isMoving()) return;
+        if (this._arpgDashSteps > 0 && $gamePlayer.canPass($gamePlayer.x, $gamePlayer.y, this._arpgDashDir)) {
+            $gamePlayer.moveStraight(this._arpgDashDir);
+            this._arpgDashSteps--;
+        } else {
+            this._arpgDashSteps = 0;
+            this._arpgDashFrames = 0;
+        }
+    };
+
+    Game_Map.prototype.performHeroDash = function(direction) {
+        if (this._arpgDashCd > 0 || this._arpgDashFrames > 0) return;
+        direction = direction || $gamePlayer.direction();
+        if (!$gamePlayer.canPass($gamePlayer.x, $gamePlayer.y, direction)) return;
+        this.releaseHeroGuard();
+        $gameTemp.clearDestination();
+        $gameTemp._arpgTurnFrames = 0;
+        this._arpgDashCd = 34;
+        this._arpgDashFrames = 1;
+        this._arpgDashDir = direction;
+        this._arpgDashSteps = DASH_TILES;
+        this._arpgInvincible = Math.max(this._arpgInvincible, 13);
+        this.advanceHeroDash();
         AudioManager.playSe({ name: 'Evasion1', pan: 0, pitch: 120, volume: 85 });
         this.spawnArpgSparks($gamePlayer._realX, $gamePlayer._realY, 8, ['#f4f7ff', '#ff3b5c'], 0.08);
     };
@@ -1770,6 +1793,80 @@
         return Boolean(this.findInteractiveEventInFront());
     };
 
+    // Shift is the dodge button. The Always Dash option still chooses the ordinary pace.
+    Game_Player.prototype.isDashButtonPressed = function() {
+        return ConfigManager.alwaysDash;
+    };
+
+    function strideDirection(player) {
+        var dx = $gameMap.deltaX(player.x, player._realX);
+        var dy = $gameMap.deltaY(player.y, player._realY);
+        if (dx !== 0) return dx > 0 ? 6 : 4;
+        if (dy !== 0) return dy > 0 ? 2 : 8;
+        return 0;
+    }
+
+    var _Scene_Map_start = Scene_Map.prototype.start;
+    Scene_Map.prototype.start = function() {
+        _Scene_Map_start.call(this);
+        $gameTemp._arpgShiftDown = Input.isPressed('shift');
+        $gameTemp._arpgLastDirection = Input.dir4;
+        $gameTemp._arpgTurnFrames = 0;
+    };
+
+    var _Game_Player_moveByInput = Game_Player.prototype.moveByInput;
+    Game_Player.prototype.moveByInput = function() {
+        var direction = this.getInputDirection();
+        var shift = Input.isPressed('shift');
+        var newDash = shift && !$gameTemp._arpgShiftDown;
+        var changedDirection = direction && direction !== $gameTemp._arpgLastDirection;
+        $gameTemp._arpgShiftDown = shift;
+        $gameTemp._arpgLastDirection = direction;
+        if (!this.canMove() || this.isInVehicle() || this.isTransferring()) {
+            $gameTemp._arpgTurnFrames = 0;
+            return _Game_Player_moveByInput.call(this);
+        }
+        if (newDash) $gameMap.performHeroDash(direction);
+        // A late turn can land after the final dodge tile, without steering the dodge itself.
+        if ($gameMap._arpgDashFrames > 0 && $gameMap._arpgDashSteps > 0) return;
+        if (this.isMoving() && changedDirection && direction !== strideDirection(this)) {
+            $gameTemp._arpgTurnDirection = direction;
+            $gameTemp._arpgTurnFrames = TURN_BUFFER_FRAMES;
+            $gameTemp.clearDestination();
+        } else if ($gameTemp._arpgTurnFrames > 0) {
+            if (!this.isMoving()) {
+                $gameTemp._arpgTurnFrames = 0;
+                if (!direction && !$gameTemp.isDestinationValid()) {
+                    this.executeMove($gameTemp._arpgTurnDirection);
+                    return;
+                }
+            } else if (changedDirection || $gameTemp.isDestinationValid()) {
+                $gameTemp._arpgTurnFrames = 0;
+            } else {
+                $gameTemp._arpgTurnFrames--;
+            }
+        }
+        if (!$gameMap._arpgDashFrames) _Game_Player_moveByInput.call(this);
+    };
+
+    // v4.9 used the real direction-fix and move-speed fields for guard and dodge.
+    // No authored player move route in that release locks facing outside a forced route.
+    function restoreLegacyMovement() {
+        if ($gameMap._arpgGuardWasFixed === undefined) {
+            if (!$gamePlayer.isMoveRouteForcing() && !$gamePlayer.isInVehicle()) {
+                $gamePlayer.setDirectionFix(false);
+            }
+            $gameMap._arpgGuardWasFixed = false;
+            $gameMap._arpgGuarding = false;
+            $gameMap._arpgGuardFrames = 0;
+            if ($gameMap._arpgDashFrames > 0 && $gamePlayer.moveSpeed() === 6) {
+                $gamePlayer.setMoveSpeed(4);
+            }
+            $gameMap._arpgDashFrames = 0;
+            $gameMap._arpgDashSteps = 0;
+        }
+    }
+
     var _Game_Player_realMoveSpeed = Game_Player.prototype.realMoveSpeed;
     Game_Player.prototype.realMoveSpeed = function() {
         if ($gameMap && $gameMap._arpgDashFrames > 0) return 6;
@@ -1785,6 +1882,7 @@
             var holdingGuard = Input.isPressed('arpgGuard');
             if (holdingGuard && $gameMap._arpgDashFrames <= 0) {
                 if (!$gameMap._arpgGuarding) {
+                    $gameMap._arpgGuardWasFixed = $gamePlayer.isDirectionFixed();
                     $gameMap._arpgGuarding = true;
                     $gameMap._arpgGuardFrames = 1;
                     $gamePlayer.setDirectionFix(true);
@@ -1793,14 +1891,7 @@
                     $gameMap._arpgGuardFrames++;
                 }
             } else if ($gameMap._arpgGuarding) {
-                $gameMap._arpgGuarding = false;
-                $gameMap._arpgGuardFrames = 0;
-                $gamePlayer.setDirectionFix(false);
-            }
-
-            // 2. 冲刺闪避（Shift）
-            if (Input.isTriggered('shift')) {
-                $gameMap.performHeroDash();
+                $gameMap.releaseHeroGuard();
             }
 
             // 3. 轻按挥剑 + 长按 J/空格蓄力旋风斩
@@ -2739,7 +2830,7 @@
         var faceOk = portrait && portrait.isReady() ? 1 : 0;
         var iconOk = typeof ImageManager !== 'undefined' ? (ImageManager.loadSystem('IconSet').isReady() ? 1 : 0) : 1;
         var snap = actor
-            ? [actor.name(), actor.level, actor.hp, actor.mhp, actor.mp, actor.mmp, $gameParty.gold(), weapon, sh.name, spell ? spell.id : 0, potCount, combo, guard, faceOk, iconOk].join('|')
+            ? [actor.name(), actor.level, actor.hp, actor.mhp, actor.mp, actor.mmp, $gameParty.gold(), weapon, sh.name, spell ? spell.id : 0, potCount, combo, guard, $gameMap._arpgDashCd > 0, faceOk, iconOk].join('|')
             : 'NONE';
         if (snap !== this._lastSnap) {
             this._lastSnap = snap;
@@ -2818,8 +2909,9 @@
         this.drawMiniIcon(sh.icon, rx, 84, 14);
         this.changeTextColor($gameMap && $gameMap._arpgGuarding ? '#ffe085' : '#d2e4ff');
         bmp.drawText('[L举盾]' + sh.name, rx + 16, 83, 147, 16, 'left');
-        this.changeTextColor('#d4baff');
-        bmp.drawText('[Shift]闪避', rx + 163, 83, 87, 16, 'left');
+        var recovering = $gameMap._arpgDashCd > 0;
+        this.changeTextColor(recovering ? '#aaa5ae' : '#d4baff');
+        bmp.drawText(recovering ? '[Shift] 回气' : '[Shift] 闪避', rx + 163, 83, 87, 16, 'left');
         this.drawMiniIcon(176, cw - 56, 84, 14);
         this.changeTextColor('#b2eac8');
         bmp.drawText('[H]×' + potCount, cw - 39, 83, 34, 16, 'left');

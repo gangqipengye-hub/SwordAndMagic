@@ -1,6 +1,8 @@
-# SwordAndMagic v4.9 development handoff
+# SwordAndMagic v4.9.2 development handoff
 
 The private repository contains the game's story scripts, project plugins, event builders, and playtests. Chapter 6, 《桥上有车》, follows the second medicine wagon's release slip. The public correction unlocks the rail trial, and the three-station archive unlocks a spatial survey beneath the old bridge.
+
+v4.9.2 updates the movement plugin. A tap near the end of a step can queue a turn. Shift dodges up to two open tiles in the held direction, or forward when standing still. The Always Dash setting controls ordinary movement speed. Use v4.9.2 rather than v4.9.1: the latter has a recursive load hook. The fix restores turning in existing v4.9 bridge saves, including saves made after a shield dodge left facing locked. This does not migrate saves from the separate handoff chapter.
 
 ## Local development
 
@@ -17,6 +19,8 @@ Apply this branch to the Chapter Five baseline. 《天亮前的交接》 on `dev
 Run `python tools/test_river_replies.py` for the event logic. The browser playtests use Python Playwright and Microsoft Edge. Each accepts either the editable `game/` directory or the packaged `www/` directory.
 
 ```text
+python tools/playtest_action_feel.py path-to-game-or-www --baseline path-to-original-v4.9-www
+python tools/playtest_action_save_migration.py path-to-game-or-www --baseline path-to-original-v4.9-www
 python tools/playtest_sluice_chapter.py path-to-game-or-www
 python tools/playtest_north_dike.py path-to-game-or-www
 python tools/playtest_closure_chapter.py path-to-game-or-www
