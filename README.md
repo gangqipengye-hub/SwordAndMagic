@@ -1,8 +1,10 @@
 # 剑与魔法：黑·天际线
 
-《剑与魔法：黑·天际线》是一款使用 RPG Maker MV 制作的动作 RPG。这个仓库公开 v4.9.6 的剧情稿、地图事件生成脚本、游戏专用插件和回归测试。可以直接阅读剧本和实现，也可以把源码叠加到已有的、可编辑的《剑与魔法》工程中。
+《剑与魔法：黑·天际线》是一款使用 RPG Maker MV 制作的动作 RPG。这个仓库公开 v4.9.7 的剧情稿、地图事件生成脚本、游戏专用插件和回归测试。可以直接阅读剧本和实现，也可以把源码叠加到已有的、可编辑的《剑与魔法》工程中。
 
 v4.9.6 改进了移动和闪避。混按方向时，最后新按下的方向优先。提前输入的转向会在落脚或翻滚结束时执行。闪避冷却最后 6 帧内再按一次 Shift，冷却结束即可接下一次闪避。
+
+v4.9.7 在墙角会沿仍按住的侧向移动，转向一旦可走就接上。松盾与转向同帧时会立即更新朝向。快速点按 Shift 也会记录，鼠标指定新走位时会取消之前排队的闪避。
 
 ## 剧本
 
@@ -34,6 +36,8 @@ python tools/playtest_action_feel.py path-to-game-or-www
 python tools/playtest_direction_aliases.py path-to-game-or-www
 python tools/playtest_movement_chords.py path-to-game-or-www
 python tools/playtest_dodge_buffer.py path-to-game-or-www
+python tools/playtest_corner_walk.py path-to-game-or-www --baseline path-to-v4.9.6-www
+python tools/playtest_dodge_transitions.py path-to-game-or-www --baseline path-to-v4.9.6-www
 python tools/playtest_action_save_migration.py path-to-game-or-www --baseline path-to-original-v4.9-www
 python tools/playtest_sluice_chapter.py path-to-game-or-www
 python tools/playtest_north_dike.py path-to-game-or-www

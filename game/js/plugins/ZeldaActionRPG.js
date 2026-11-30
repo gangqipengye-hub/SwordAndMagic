@@ -47,12 +47,16 @@
     var heldDirections = [];
     var lastKeyboardDirection = 0;
     var keyboardPressId = 0;
+    var heldShiftKeys = [];
+    var shiftPressPending = false;
     var _Input_clear = Input.clear;
     Input.clear = function() {
         heldDirectionKeys = Object.create(null);
         heldDirections.length = 0;
         lastKeyboardDirection = 0;
         keyboardPressId = 0;
+        heldShiftKeys.length = 0;
+        shiftPressPending = false;
         if ($gameTemp) {
             $gameTemp._arpgTurnDirection = 0;
             $gameTemp._arpgQueuedDash = 0;
@@ -64,8 +68,16 @@
     };
     var _Input_onKeyDown = Input._onKeyDown;
     Input._onKeyDown = function(event) {
-        var result = _Input_onKeyDown.apply(this, arguments);
         var key = event.keyCode;
+        if (this.keyMapper[key] === 'shift') {
+            var location = event.location || 0;
+            if (heldShiftKeys.indexOf(location) === -1) {
+                if (event.repeat) return;
+                if (heldShiftKeys.length === 0) shiftPressPending = true;
+                heldShiftKeys.push(location);
+            }
+        }
+        var result = _Input_onKeyDown.apply(this, arguments);
         var peer = directionKeyPeer[key];
         var direction = movementDirections[this.keyMapper[key]];
         if (peer && direction && !heldDirectionKeys[key]) {
@@ -81,6 +93,11 @@
     var _Input_onKeyUp = Input._onKeyUp;
     Input._onKeyUp = function(event) {
         var key = event.keyCode;
+        if (this.keyMapper[key] === 'shift') {
+            var shiftIndex = heldShiftKeys.indexOf(event.location || 0);
+            if (shiftIndex !== -1) heldShiftKeys.splice(shiftIndex, 1);
+            if (heldShiftKeys.length > 0) return;
+        }
         var peer = directionKeyPeer[key];
         delete heldDirectionKeys[key];
         if (peer && heldDirectionKeys[peer] && this.keyMapper[key] === this.keyMapper[peer]) return;
@@ -1863,14 +1880,50 @@
         return heldDirections[heldDirections.length - 1] || _Game_Player_getInputDirection.call(this);
     };
 
+    function walkAlongWall(player, direction) {
+        if (heldDirections.length < 2 || heldDirections.indexOf(direction) === -1 || player.isThrough() ||
+                player.isDebugThrough() || player.isMapPassable(player.x, player.y, direction)) {
+            return direction;
+        }
+        var x = $gameMap.roundXWithDirection(player.x, direction);
+        var y = $gameMap.roundYWithDirection(player.y, direction);
+        if ($gameMap.eventsXyNt(x, y).some(function(event) { return event.isNormalPriority(); })) {
+            return direction;
+        }
+        // Keep the held turn as the primary heading until the passage opens.
+        for (var i = heldDirections.length - 1; i >= 0; i--) {
+            var side = heldDirections[i];
+            if (side !== direction && side !== 10 - direction && player.canPass(player.x, player.y, side)) {
+                return side;
+            }
+        }
+        return direction;
+    }
+
+    function isDodgeHeld() {
+        return heldShiftKeys.length > 0 || Input.isPressed('shift');
+    }
+
     var _Scene_Map_start = Scene_Map.prototype.start;
     Scene_Map.prototype.start = function() {
         _Scene_Map_start.call(this);
-        $gameTemp._arpgShiftDown = Input.isPressed('shift');
+        shiftPressPending = false;
+        $gameTemp._arpgShiftDown = isDodgeHeld();
         $gameTemp._arpgLastDirection = $gamePlayer.getInputDirection();
         $gameTemp._arpgKeyboardPressId = keyboardPressId;
         $gameTemp._arpgTurnDirection = 0;
         $gameTemp._arpgQueuedDash = 0;
+    };
+
+    var _Game_Temp_setDestination = Game_Temp.prototype.setDestination;
+    Game_Temp.prototype.setDestination = function(x, y) {
+        // A new map click replaces a pending dodge. A fresh Shift can still interrupt walking.
+        var repeated = TouchInput.isPressed() && !TouchInput.isTriggered() &&
+            x === this._arpgPointerX && y === this._arpgPointerY;
+        if (!repeated) this._arpgQueuedDash = 0;
+        this._arpgPointerX = x;
+        this._arpgPointerY = y;
+        _Game_Temp_setDestination.call(this, x, y);
     };
 
     function pressedMovementDirection(direction) {
@@ -1897,10 +1950,12 @@
 
     var _Game_Player_moveByInput = Game_Player.prototype.moveByInput;
     Game_Player.prototype.moveByInput = function() {
+        if (!Input.isPressed('arpgGuard')) $gameMap.releaseHeroGuard();
         var direction = this.getInputDirection();
         var pressedDirection = pressedMovementDirection(direction);
-        var shift = Input.isPressed('shift');
-        var newDash = shift && !$gameTemp._arpgShiftDown;
+        var shift = isDodgeHeld();
+        var newDash = shiftPressPending || (shift && !$gameTemp._arpgShiftDown);
+        shiftPressPending = false;
         $gameTemp._arpgShiftDown = shift;
         $gameTemp._arpgLastDirection = direction;
         if (!this.canMove() || this.isInVehicle() || this.isTransferring()) {
@@ -1923,11 +1978,11 @@
             return;
         }
 
-        var nextDirection = pressedDirection || ($gameTemp.isDestinationValid() ? 0 : $gameTemp._arpgTurnDirection);
+        var nextDirection = pressedDirection || ($gameTemp.isDestinationValid() ? 0 : $gameTemp._arpgTurnDirection) || direction;
         $gameTemp._arpgTurnDirection = 0;
         if (nextDirection) {
             $gameTemp.clearDestination();
-            this.executeMove(nextDirection);
+            this.executeMove(walkAlongWall(this, nextDirection));
             return;
         }
         _Game_Player_moveByInput.call(this);
