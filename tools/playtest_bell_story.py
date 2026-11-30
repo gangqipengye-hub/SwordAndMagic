@@ -48,6 +48,7 @@ class Game:
         self.dialogue()
 
     def dialogue(self, *, choose=None, shot=None):
+        selections = [choose] if isinstance(choose, str) else list(choose or ())
         seen = []
         for _ in range(30):
             self.page.wait_for_function(
@@ -70,18 +71,20 @@ class Game:
                 }"""
             )
             if state[0] == "done":
-                assert choose is None, f"Choice never opened: {choose}"
+                assert not selections, f"Choices never opened: {selections}"
                 return "\n".join(seen)
             if state[0] == "choice":
-                assert choose is not None and (choose == "cancel" or choose in state[1]), state
+                assert selections, state
+                current = selections.pop(0)
+                assert current == "cancel" or current in state[1], state
                 if state[2]:
                     seen.append(state[2])
                 if shot:
                     self.shot(shot)
-                if choose == "cancel":
+                if current == "cancel":
                     self.key("Escape")
                 else:
-                    index = state[1].index(choose)
+                    index = state[1].index(current)
                     for step in range(1, index + 1):
                         self.key("ArrowDown")
                         self.page.wait_for_function(
@@ -91,7 +94,6 @@ class Game:
                     selected = self.page.evaluate("() => SceneManager._scene._messageWindow._choiceWindow.index()")
                     assert selected == index, f"Expected choice {index}, selected {selected}"
                     self.key("Enter")
-                choose = None
             else:
                 seen.append(state[1])
                 self.key("Enter")

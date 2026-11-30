@@ -341,6 +341,30 @@
                     $gameSwitches.value(90) ? '穿过巡灯，去北室取底联' : '从西口查夜班交接簿';
                 return { text: next, ready: false };
             }
+        },
+        {
+            id: 13,
+            title: '第四章 · 那晚的三副担架',
+            giver: '档案员米拉',
+            acceptSwitch: 92,
+            completeSwitch: 93,
+            reward: '北堤撤离记录',
+            description: '查阅北堤接运坡或三站联络亭的记录，找到那晚的三副担架，向医师秦禾核对经过。',
+            getProgressInfo: function() {
+                if ($gameSwitches.value(93)) return { text: '北堤医棚已归档', ready: true };
+                if ($gameMap.mapId() === 18) return { text: '向医师秦禾核对当夜记录', ready: true };
+                if ($gameVariables.value(11) === 1) {
+                    var task = $gameSwitches.value(95) ? '去高台门找医师秦禾' :
+                        $gameSwitches.value(94) ? '推着担架上高台格' : '把空担架推到中转格';
+                    return { text: task, ready: false };
+                }
+                if (!$gameSwitches.value(96)) {
+                    return { text: '转片接通三站 (' + $gameVariables.value(20) + '/3)', ready: false };
+                }
+                var logs = Number($gameSwitches.value(97)) + Number($gameSwitches.value(98)) +
+                    Number($gameSwitches.value(99));
+                return { text: logs === 3 ? '经维护门去找秦禾' : '收下三站原记 (' + logs + '/3)', ready: false };
+            }
         }
     ];
 

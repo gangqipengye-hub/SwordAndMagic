@@ -29,6 +29,14 @@ def guild_docket(guild):
     def start(id_):
         return [switch(STARTED), *teleport(id_, 9, 12 if id_ == COURT else 13, 8)]
 
+    old_docket = next((entry for entry in guild["events"] if entry and entry["name"] == "落闸案案卷"), None)
+    reply_pages = {} if old_docket is None else {
+        entry["conditions"]["variableValue"]: entry["list"]
+        for entry in old_docket["pages"]
+        if entry["conditions"]["switch1Id"] == FINISHED
+        and command(108, "SwordAndMagic / RiverReplies v1") in entry["list"]
+    }
+
     event(
         guild, "落闸案案卷", 5, 10,
         page(priority=0, through=True),
@@ -53,6 +61,12 @@ def guild_docket(guild):
             *choices(("回转运库查看送达记录", teleport(ARCHIVE, 9, 13, 8)), ("合上案卷", [])),
         ], sprite="!Chest", index=1, direction=8, on=FINISHED, outcome=SEALED),
     )
+    if reply_pages:
+        docket = guild["events"][old_docket["id"]]
+        for entry in docket["pages"]:
+            conditions = entry["conditions"]
+            if conditions["switch1Id"] == FINISHED and conditions["variableValue"] in reply_pages:
+                entry["list"] = reply_pages[conditions["variableValue"]]
 
 
 def require_exhibits():
