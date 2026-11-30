@@ -14,3 +14,15 @@ archive/
 *.exe
 *.dll
 *.rpgsave
+
+/game/*
+!/game/js/
+/game/js/*
+!/game/js/plugins/
+/game/js/plugins/*
+!/game/js/plugins/ArchiveSearchlights.js
+!/game/js/plugins/DikeFieldwork.js
+!/game/js/plugins/NightBridge.js
+!/game/js/plugins/NightLedger.js
+!/game/js/plugins/SimpleQuestTracker.js
+!/game/js/plugins/ZeldaActionRPG.js

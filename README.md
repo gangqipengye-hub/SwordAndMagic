@@ -1,56 +1,50 @@
-# SwordAndMagic v4.9.6 development handoff
+# 剑与魔法：黑·天际线
 
-The private repository contains the game's story scripts, project plugins, event builders, and playtests. Chapter 6, 《桥上有车》, follows the second medicine wagon's release slip. The public correction unlocks the rail trial, and the three-station archive unlocks a spatial survey beneath the old bridge.
+《剑与魔法：黑·天际线》是一款使用 RPG Maker MV 制作的动作 RPG。这个仓库公开 v4.9.6 的剧情稿、地图事件生成脚本、游戏专用插件和回归测试。可以直接阅读剧本和实现，也可以把源码叠加到已有的、可编辑的《剑与魔法》工程中。
 
-v4.9.2 updates the movement plugin. A tap near the end of a step can queue a turn. Shift dodges up to two open tiles in the held direction, or forward when standing still. The Always Dash setting controls ordinary movement speed. Use v4.9.2 rather than v4.9.1: the latter has a recursive load hook. The fix restores turning in existing v4.9 bridge saves, including saves made after a shield dodge left facing locked. This does not migrate saves from the separate handoff chapter.
+v4.9.6 改进了移动和闪避。混按方向时，最后新按下的方向优先。提前输入的转向会在落脚或翻滚结束时执行。闪避冷却最后 6 帧内再按一次 Shift，冷却结束即可接下一次闪避。
 
-v4.9.3 queues a short turn even during the first dodge tile. The roll keeps its original direction; the turn happens on landing. A new press in the roll direction cancels a queued exit.
+## 剧本
 
-v4.9.4 keeps walking when one of two same-direction keyboard keys is released, and resets tracked keys on focus loss.
+- [那晚没有钟声](剧本-那晚没有钟声.md)
+- [王都回执](剧本-王都回执.md)
+- [第三章 · 落闸人](剧本-落闸人.md)
+- [三站回音](剧本-三站回音.md)
+- [第四章 · 那晚的三副担架](剧本-那晚的三副担架.md)
+- [第五章 · 夜签空栏](剧本-夜签空栏.md)
+- [第六章 · 桥上有车](剧本-桥上有车.md)
 
-v4.9.5 clears a queued turn when the game loses focus. A step or dodge already in progress completes along its current path.
+## 本地开发
 
-v4.9.6 prioritizes the latest pressed movement direction, keeps one turn until the current step or roll ends, and accepts a Shift press during the last six frames of dodge cooldown. Losing focus, entering dialogue or changing scenes clears buffered input.
+需要已经合法取得的 RPG Maker MV 和一份可编辑的《剑与魔法》v4.8 工程。v4.6 和 v4.7 工程可按下列步骤升级。将工程放到本地 `game/`，保留原有引擎、素材及插件配置，并叠加仓库 `game/js/plugins/` 下的游戏专用插件。在仓库根目录执行下面的步骤。
 
-## Local development
+1. v4.6 工程先运行 `python tools/build_north_dike.py`，生成第四章地图并启用 `DikeFieldwork`。
+2. v4.7 工程接着运行 `python tools/build_closure_chapter.py`，生成第五章地图并启用 `NightLedger`。
+3. v4.8 工程运行 `python tools/build_bridge_chapter.py`，生成第六章地图并启用 `NightBridge`。
+4. 第五章结案后，在值房调查「第二趟药车放行单」，或从公会的「桥运夜规案卷」接续。公开线要操作轨道开关与摇柄。封存线依据三份记录找位置，走到线索交点后按 E。
 
-Apply this branch to the Chapter Five baseline. 《天亮前的交接》 on `dev/river-replies` uses the same map slots. An integration would need distinct map and progress IDs.
+第六章《桥上有车》以第五章为基础。若本地工程已装有《天亮前的交接》，请选择第五章的备份作为起点，两份第六章使用相同的地图编号。
 
-1. Place a licensed, editable v4.8 project (or its v4.6/v4.7 predecessor) in `game/` alongside these `tools/` and story files. Overlay the project-specific files under `game/js/plugins/`. Keep the full project's engine, assets and plugin configuration in place.
-2. From a v4.6 base, run `python tools/build_north_dike.py` first to apply 《三站回音》, generate Maps 016–018, and register `DikeFieldwork`.
-3. From a v4.7 base, run `python tools/build_closure_chapter.py` to generate Maps 019–021 and enable `NightLedger`.
-4. Run `python tools/build_bridge_chapter.py` to generate Maps 022–024, add the release slip and guild docket, and enable `NightBridge`. Rerun the corresponding builder after editing a source event.
-5. After Chapter 5, check 「第二趟药车放行单」 in the night-duty room or follow 「桥运夜规案卷」 in the guild. For the public route, use the switch and crank to clear the span, then compare the old ledger gate and the bridge card. For the sealed route, read the three station records, walk onto the intersection of the three clues, and tap the floor with E.
+## 验证
 
-## Verification
-
-Run `python tools/test_river_replies.py` for the event logic. The browser playtests use Python Playwright and Microsoft Edge. Each accepts either the editable `game/` directory or the packaged `www/` directory.
+故事逻辑测试可直接运行 `python tools/test_river_replies.py`。浏览器试玩测试需要 Python Playwright 和 Microsoft Edge。下列命令接受本地工程的 `game/` 或打包游戏的 `www/` 目录。
 
 ```text
-python tools/playtest_action_feel.py path-to-game-or-www --baseline path-to-original-v4.9-www --previous path-to-v4.9.2-www --focus-baseline path-to-v4.9.4-www
-python tools/playtest_direction_aliases.py path-to-game-or-www --baseline path-to-v4.9.3-www
-python tools/playtest_movement_chords.py path-to-game-or-www --baseline path-to-v4.9.5-www
-python tools/playtest_dodge_buffer.py path-to-game-or-www --baseline path-to-v4.9.5-www
+python tools/playtest_action_feel.py path-to-game-or-www
+python tools/playtest_direction_aliases.py path-to-game-or-www
+python tools/playtest_movement_chords.py path-to-game-or-www
+python tools/playtest_dodge_buffer.py path-to-game-or-www
 python tools/playtest_action_save_migration.py path-to-game-or-www --baseline path-to-original-v4.9-www
 python tools/playtest_sluice_chapter.py path-to-game-or-www
 python tools/playtest_north_dike.py path-to-game-or-www
 python tools/playtest_closure_chapter.py path-to-game-or-www
-python tools/playtest_bridge_chapter.py path-to-game-or-www
+python tools/playtest_bridge_chapter.py path-to-game-or-www --baseline path-to-v4.8-www
+python tools/playtest_dike_migration.py path-to-v4.6-www path-to-v4.7-www
 python tools/verify_mv_release.py path-to-packaged-www path-to-release-zip
 ```
 
-The Chapter Six playtest can generate both Chapter Five saves in an isolated v4.8 session, then load them in the new build.
+`SOURCE-SHA256.json` 记录 Git 中源码文件的 SHA-256 校验值。
 
-```text
-python tools/playtest_bridge_chapter.py path-to-v4.9-www --baseline path-to-v4.8-www
-```
+## 分发与授权
 
-For cross-version regression, keep the v4.6 and v4.7 builds separate and run:
-
-```text
-python tools/playtest_dike_migration.py path-to-v4.6-www path-to-v4.7-www
-```
-
-This generates two post-case saves in an isolated v4.6 browser and transfers them in memory to fresh v4.7 browser sessions. It walks to the public-route worker, then walks the sealed route from the relay entrance through all five joints, the three record stations and the ward ending. No personal save is used.
-
-`SOURCE-SHA256.json` records SHA-256 hashes of source files as stored in Git. The Windows builds, RPG Maker runtime, third-party assets and personal saves stay in local working copies.
+RPG Maker MV 引擎、素材、可执行试玩包及个人存档均需留在本地。引用这些资源的名称和编号随剧情及工具代码保留。使用引擎和自带资源须遵守 [RPG Maker MV 用户协议](https://www.rpgmakerweb.com/eula#rpg-maker-mv-eula)。本仓库当前未附开放源码许可证。
