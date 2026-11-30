@@ -1,0 +1,14 @@
+{
+  "tools/build_bell_story.py": "715042bdce625d86d99eaeb6a80aeed2b179de5d4d46fb07b07456d608b9be6e",
+  "tools/build_bell_mainline.py": "ffa1be4d6fc43c481d9362726393fe99f8e1e0f6dfa8ab84e13f0aa44d18380a",
+  "tools/build_sluice_chapter.py": "588d838cb3f5e990bdf4ed54fbc60ff5c79e9b281c8a9ac3131f63794a47ec1b",
+  "tools/playtest_bell_story.py": "b936a2989669ecd514627ae9e985615eb4a4c5c2b397461535ed9235680dbc91",
+  "tools/playtest_bell_mainline.py": "808291e6d4ba8358264c438314de932e163e63ef33af08c3569e31485939bf17",
+  "tools/playtest_sluice_chapter.py": "a57ef451dcf9518d933ee25bd85ae2d5ef04f6933671b29396776c394f41fbbe",
+  "game/js/plugins/ArchiveSearchlights.js": "9069ba0d30585d70becd74d784117f217862bfafb2b299819c1df33d62ba6a9d",
+  "game/js/plugins/SimpleQuestTracker.js": "6d94efaec872ec5b10544e0953dc6ea83ad210c84571fad53d40dc0a897a3177",
+  "game/js/plugins/ZeldaActionRPG.js": "ee03ba0e087295a507ed1bad97f9865a6f39614ee7eca6688c3bc61d70990cf0",
+  "剧本-那晚没有钟声.md": "c2fbb3cf00b3e4c8263f11aacb91e43e65c551ffd7c069135869d13c10d5dba0",
+  "剧本-王都回执.md": "778043b09bcdb9e18699ccdc8614bca4424da4a40cc801df21942bb2792970d4",
+  "剧本-落闸人.md": "3198c6ff050f00e6febf3c45697757c5be4c43cc2c5730a4d39c2a4c9fb76cec"
+}
