@@ -42,12 +42,21 @@
     var INVINCIBLE_FRAMES = Number(params['InvincibleFrames'] || 45);
     // Two physical keys may hold the same movement direction.
     var directionKeyPeer = {37:65,65:37,38:87,87:38,39:68,68:39,40:83,83:40};
+    var movementDirections = {down:2, left:4, right:6, up:8};
     var heldDirectionKeys = Object.create(null);
+    var heldDirections = [];
+    var lastKeyboardDirection = 0;
+    var keyboardPressId = 0;
     var _Input_clear = Input.clear;
     Input.clear = function() {
         heldDirectionKeys = Object.create(null);
+        heldDirections.length = 0;
+        lastKeyboardDirection = 0;
+        keyboardPressId = 0;
         if ($gameTemp) {
-            $gameTemp._arpgTurnFrames = 0;
+            $gameTemp._arpgTurnDirection = 0;
+            $gameTemp._arpgQueuedDash = 0;
+            $gameTemp._arpgKeyboardPressId = 0;
             $gameTemp._arpgLastDirection = 0;
             $gameTemp._arpgShiftDown = false;
         }
@@ -56,7 +65,17 @@
     var _Input_onKeyDown = Input._onKeyDown;
     Input._onKeyDown = function(event) {
         var result = _Input_onKeyDown.apply(this, arguments);
-        if (directionKeyPeer[event.keyCode]) heldDirectionKeys[event.keyCode] = true;
+        var key = event.keyCode;
+        var peer = directionKeyPeer[key];
+        var direction = movementDirections[this.keyMapper[key]];
+        if (peer && direction && !heldDirectionKeys[key]) {
+            heldDirectionKeys[key] = true;
+            if (heldDirections.indexOf(direction) === -1) {
+                heldDirections.push(direction);
+                lastKeyboardDirection = direction;
+                keyboardPressId++;
+            }
+        }
         return result;
     };
     var _Input_onKeyUp = Input._onKeyUp;
@@ -65,10 +84,14 @@
         var peer = directionKeyPeer[key];
         delete heldDirectionKeys[key];
         if (peer && heldDirectionKeys[peer] && this.keyMapper[key] === this.keyMapper[peer]) return;
+        if (peer) {
+            var index = heldDirections.indexOf(movementDirections[this.keyMapper[key]]);
+            if (index !== -1) heldDirections.splice(index, 1);
+        }
         return _Input_onKeyUp.apply(this, arguments);
     };
 
-    var TURN_BUFFER_FRAMES = 8;
+    var DASH_BUFFER_FRAMES = 6;
     var DASH_TILES = 2;
 
     // 键位映射：WASD 移动，J/空格挥剑与蓄力，K魔法，L举盾，Shift闪避，Q切法，H喝药，E对话，N雷达
@@ -1209,7 +1232,7 @@
         if (!$gamePlayer.canPass($gamePlayer.x, $gamePlayer.y, direction)) return;
         this.releaseHeroGuard();
         $gameTemp.clearDestination();
-        $gameTemp._arpgTurnFrames = 0;
+        $gameTemp._arpgTurnDirection = 0;
         this._arpgDashCd = 34;
         this._arpgDashFrames = 1;
         this._arpgDashDir = direction;
@@ -1834,59 +1857,80 @@
         return 0;
     }
 
+    var _Game_Player_getInputDirection = Game_Player.prototype.getInputDirection;
+    Game_Player.prototype.getInputDirection = function() {
+        // Let the latest held keyboard direction win even across opposite keys.
+        return heldDirections[heldDirections.length - 1] || _Game_Player_getInputDirection.call(this);
+    };
+
     var _Scene_Map_start = Scene_Map.prototype.start;
     Scene_Map.prototype.start = function() {
         _Scene_Map_start.call(this);
         $gameTemp._arpgShiftDown = Input.isPressed('shift');
-        $gameTemp._arpgLastDirection = Input.dir4;
-        $gameTemp._arpgTurnFrames = 0;
+        $gameTemp._arpgLastDirection = $gamePlayer.getInputDirection();
+        $gameTemp._arpgKeyboardPressId = keyboardPressId;
+        $gameTemp._arpgTurnDirection = 0;
+        $gameTemp._arpgQueuedDash = 0;
     };
+
+    function pressedMovementDirection(direction) {
+        if ($gameTemp._arpgKeyboardPressId !== keyboardPressId) {
+            $gameTemp._arpgKeyboardPressId = keyboardPressId;
+            return lastKeyboardDirection;
+        }
+        // Gamepad and touch stick still use the engine's held direction.
+        if (heldDirections.length === 0 && direction !== $gameTemp._arpgLastDirection) return direction;
+        return 0;
+    }
+
+    function updateDodgeInput(newDash, direction, facing) {
+        var cooldown = $gameMap._arpgDashCd;
+        if (newDash && cooldown <= DASH_BUFFER_FRAMES) {
+            $gameTemp._arpgQueuedDash = direction || facing;
+        }
+        if ($gameTemp._arpgQueuedDash && cooldown <= 0 && !$gameMap._arpgDashFrames) {
+            var target = direction || $gameTemp._arpgQueuedDash;
+            $gameTemp._arpgQueuedDash = 0;
+            $gameMap.performHeroDash(target);
+        }
+    }
 
     var _Game_Player_moveByInput = Game_Player.prototype.moveByInput;
     Game_Player.prototype.moveByInput = function() {
         var direction = this.getInputDirection();
+        var pressedDirection = pressedMovementDirection(direction);
         var shift = Input.isPressed('shift');
         var newDash = shift && !$gameTemp._arpgShiftDown;
-        var changedDirection = direction && direction !== $gameTemp._arpgLastDirection;
         $gameTemp._arpgShiftDown = shift;
         $gameTemp._arpgLastDirection = direction;
         if (!this.canMove() || this.isInVehicle() || this.isTransferring()) {
-            $gameTemp._arpgTurnFrames = 0;
+            $gameTemp._arpgTurnDirection = 0;
+            $gameTemp._arpgQueuedDash = 0;
             return _Game_Player_moveByInput.call(this);
         }
-        if (newDash) $gameMap.performHeroDash(direction);
-        // A direction tapped anywhere in the roll is for the landing, not the roll.
-        if ($gameMap._arpgDashFrames > 0) {
-            if ($gameTemp.isDestinationValid()) {
-                $gameTemp._arpgTurnFrames = 0;
-            } else if (changedDirection) {
-                if (direction === $gameMap._arpgDashDir) {
-                    $gameTemp._arpgTurnFrames = 0;
-                } else {
-                    $gameTemp._arpgTurnDirection = direction;
-                    $gameTemp._arpgTurnFrames = TURN_BUFFER_FRAMES;
-                }
+        updateDodgeInput(newDash, pressedDirection || direction, this.direction());
+
+        var dodging = $gameMap._arpgDashFrames > 0;
+        if (dodging || this.isMoving()) {
+            if (pressedDirection) {
+                // A fresh tap changes the next step. Releasing it can resume the held direction afterward.
+                var currentDirection = dodging ? $gameMap._arpgDashDir : strideDirection(this);
+                $gameTemp.clearDestination();
+                $gameTemp._arpgTurnDirection = pressedDirection === currentDirection ? 0 : pressedDirection;
+            } else if ($gameTemp.isDestinationValid()) {
+                $gameTemp._arpgTurnDirection = 0;
             }
             return;
         }
-        if (this.isMoving() && changedDirection && direction !== strideDirection(this)) {
-            $gameTemp._arpgTurnDirection = direction;
-            $gameTemp._arpgTurnFrames = TURN_BUFFER_FRAMES;
+
+        var nextDirection = pressedDirection || ($gameTemp.isDestinationValid() ? 0 : $gameTemp._arpgTurnDirection);
+        $gameTemp._arpgTurnDirection = 0;
+        if (nextDirection) {
             $gameTemp.clearDestination();
-        } else if ($gameTemp._arpgTurnFrames > 0) {
-            if (!this.isMoving()) {
-                $gameTemp._arpgTurnFrames = 0;
-                if (!direction && !$gameTemp.isDestinationValid()) {
-                    this.executeMove($gameTemp._arpgTurnDirection);
-                    return;
-                }
-            } else if (changedDirection || $gameTemp.isDestinationValid()) {
-                $gameTemp._arpgTurnFrames = 0;
-            } else {
-                $gameTemp._arpgTurnFrames--;
-            }
+            this.executeMove(nextDirection);
+            return;
         }
-        if (!$gameMap._arpgDashFrames) _Game_Player_moveByInput.call(this);
+        _Game_Player_moveByInput.call(this);
     };
 
     // v4.9 used the real direction-fix and move-speed fields for guard and dodge.

@@ -1,4 +1,4 @@
-# SwordAndMagic v4.9.5 development handoff
+# SwordAndMagic v4.9.6 development handoff
 
 The private repository contains the game's story scripts, project plugins, event builders, and playtests. Chapter 6, 《桥上有车》, follows the second medicine wagon's release slip. The public correction unlocks the rail trial, and the three-station archive unlocks a spatial survey beneath the old bridge.
 
@@ -9,6 +9,8 @@ v4.9.3 queues a short turn even during the first dodge tile. The roll keeps its 
 v4.9.4 keeps walking when one of two same-direction keyboard keys is released, and resets tracked keys on focus loss.
 
 v4.9.5 clears a queued turn when the game loses focus. A step or dodge already in progress completes along its current path.
+
+v4.9.6 prioritizes the latest pressed movement direction, keeps one turn until the current step or roll ends, and accepts a Shift press during the last six frames of dodge cooldown. Losing focus, entering dialogue or changing scenes clears buffered input.
 
 ## Local development
 
@@ -27,6 +29,8 @@ Run `python tools/test_river_replies.py` for the event logic. The browser playte
 ```text
 python tools/playtest_action_feel.py path-to-game-or-www --baseline path-to-original-v4.9-www --previous path-to-v4.9.2-www --focus-baseline path-to-v4.9.4-www
 python tools/playtest_direction_aliases.py path-to-game-or-www --baseline path-to-v4.9.3-www
+python tools/playtest_movement_chords.py path-to-game-or-www --baseline path-to-v4.9.5-www
+python tools/playtest_dodge_buffer.py path-to-game-or-www --baseline path-to-v4.9.5-www
 python tools/playtest_action_save_migration.py path-to-game-or-www --baseline path-to-original-v4.9-www
 python tools/playtest_sluice_chapter.py path-to-game-or-www
 python tools/playtest_north_dike.py path-to-game-or-www
