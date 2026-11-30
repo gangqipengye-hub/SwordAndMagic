@@ -92,7 +92,7 @@ class Runtime:
                 self.transfer = p[1]
             elif code == 401:
                 self.lines.extend(p)
-            elif code not in {0, 101, 108, 250, 404, 412}:
+            elif code not in {0, 101, 108, 230, 250, 404, 412}:
                 raise AssertionError(c)
             i += 1
 

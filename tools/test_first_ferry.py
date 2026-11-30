@@ -5,9 +5,22 @@ import unittest
 import build_first_ferry as ferry
 import build_watch_chapter as watch
 from test_watch_chapter import Runtime, find
+from ferry_cutscenes import cutscene
 
 
 class FerryTest(unittest.TestCase):
+    def test_cutscene_fallback_and_optional_sounds(self):
+        for route in (ferry.PUBLIC, ferry.SEALED):
+            with_sound = cutscene(route, ("Water2", "Gate2"))
+            silent = cutscene(route)
+            self.assertEqual([c["parameters"][0]["name"] for c in with_sound if c["code"] == 250],
+                             ["Water2", "Gate2"])
+            self.assertFalse(any(c["code"] == 250 for c in silent))
+            self.assertEqual([c["parameters"][0] for c in silent if c["code"] == 230], [36, 45])
+            self.assertFalse(any(c["code"] == 0 for c in silent))
+        with self.assertRaises(ValueError):
+            cutscene(3)
+
     template = {"tilesetId": 2, "scrollType": 0}
 
     def test_both_entries_require_chapter_seven_and_return_to_correct_location(self):
@@ -61,6 +74,7 @@ class FerryTest(unittest.TestCase):
                 self.assertTrue(any("我愿意签名" in line for line in r.lines))
                 r.run(verdict)
                 self.assertIn("晨渡公开更正", r.lines)
+                self.assertFalse(any("没有撑过来" in line for line in r.lines))
             else:
                 r.run(verdict)
                 self.assertFalse(r.labels)
@@ -99,6 +113,9 @@ class FerryTest(unittest.TestCase):
         self.assertEqual(r.values[ferry.CRATE], 0)
         self.assertIn("晨渡无名验收", r.lines)
         self.assertTrue(any("我想自己留一晚" in line for line in r.lines))
+        action("西站收常箱")
+        self.assertIn("晨渡无名验收", r.lines)
+        self.assertFalse(any("没有撑过来" in line for line in r.lines))
 
 
 if __name__ == "__main__":

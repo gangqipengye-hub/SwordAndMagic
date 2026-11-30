@@ -4,6 +4,7 @@ from build_bell_mainline import PUBLIC, SEALED, add_map_info, switched, teleport
 from build_bell_story import DECISION, choices, event, load, page, reserve, save, se, switch, talk, text, when
 from build_bridge_chapter import stone_room
 from build_closure_chapter import set_value
+from ferry_cutscenes import cutscene
 from build_watch_chapter import FINISHED as WATCH_CLOSED, PUMP, STATIONS, PUMP_NAME, STATIONS_NAME
 
 HEARING, LANDING = 27, 28
@@ -15,7 +16,6 @@ PUBLIC_END, SEALED_END = "把实测更正贴在渡牌上", "收下两站无名�
 QIN = ("医师秦禾", "People1", 5)
 LIN = ("分水工林栎", "People2", 0)
 WEST = ("西栈值守卫苔", "People2", 2)
-YU = ("老闸工余舟", "People2", 4)
 
 
 def note_action(flag, *lines, tile=162):
@@ -43,21 +43,6 @@ def gate_trial(room):
           page([*text("小木闸上盖着余舟的纸条：撑竖杆的石槽若被冲掉，闸得由内侧的人一直拉住。",
                       "别猜松手会怎样。先把手柄抬起来试一次。"),
                 *choices(("用顶杆试撑", brace), ("抬起再松手", drop), ("先不试", []))], tile=484))
-
-
-def keeper_loss(route):
-    common = [
-        *talk(WEST, "水把顶杆底下的石槽冲掉了。余舟在内侧拉闸，让我贴着高墙过去。",
-              "我喊他松手来追。他说我还差半步。等我过去，外头的人够不到手柄。"),
-        *talk(QIN, "他们从下游把他送到医棚。卫苔，他没有撑过来。"),
-        *text("卫苔把两只手放在余舟留的杯子上。她是最后一个过来的。"),
-    ]
-    if route == PUBLIC:
-        return [*common, *talk(WEST, "我愿意签名。写清是余舟让我先走，也写清顶杆为什么撑不住。",
-                               "不能把下一班的命也挂在一只手上。")]
-    return [*common, *talk(WEST, "先把石槽坏了这件事报出去。我的名字和他说的话，我想自己留一晚。",
-                            "等我想讲的时候，别替我把那一句写成别的。"),
-            *text("秦禾把经过和人名分成两页。卫苔拿走自己的那一页。")]
 
 
 def attach(pump, stations):
@@ -111,7 +96,7 @@ def hearing(template):
         when(var_equals(HOUR, 3),
              finish(PUBLIC_END, [*talk(QIN, "把误抄的字划掉，别撕。", "昨夜林栎的妹妹先喊停。她不在这里，不代表可以替她签。"),
                                 *talk(LIN, "我来还碗。她说下班前还想喝一口。", "这回我会在窗外敲两下，等她回答再进去。"),
-                                 *keeper_loss(PUBLIC), *receipt(PUBLIC)], "再核对"),
+                                 *cutscene(PUBLIC), *receipt(PUBLIC)], "再核对"),
              text("低棚触线写对了。解除得看低棚销警，而不是桥道先干。")),
         text("这次停渡是谁看到哪一道警线？先把停渡的原因写对。"))
     event(room, "秦禾的公验桌", 9, 5,
@@ -162,7 +147,7 @@ def landing(template):
     west = [set_value(CRATE, 0), set_value(TICKET, 2),
             *talk(WEST, "名单留在原柜。我们只对箱次和验记。"),
             *text("露珂在岸边吃完冷粥。装灰箱的船靠上来，她抬手，也敲了两下。"),
-            *keeper_loss(SEALED), *receipt(SEALED)]
+            *cutscene(SEALED), *receipt(SEALED)]
     event(room, "西站收常箱", 4, 5,
           page(when(var_equals(TICKET, 1),
                     when(var_equals(CRATE, 2),
