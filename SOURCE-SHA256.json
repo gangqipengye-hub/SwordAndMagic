@@ -34,5 +34,9 @@
   "tools/playtest_movement_chords.py": "6a78200d136edbe89fba3e4678e3386e17d5f278a01f907c3361981dd78208ec",
   "tools/playtest_dodge_buffer.py": "4177dfdbe7099d3072b2094f9fdddc41c789337a77c2053aff3ab3f9d65e32fe",
   "tools/playtest_corner_walk.py": "97b9aa5367eb004a145a075a0c553fcf61db6dd59eae2d1a26dc3cba8864d41c",
-  "tools/playtest_dodge_transitions.py": "f8eb735b935d2e6d4565d5a6dbc25ef073b90aee0474717269994a2ebf971825"
+  "tools/playtest_dodge_transitions.py": "f8eb735b935d2e6d4565d5a6dbc25ef073b90aee0474717269994a2ebf971825",
+  "tools/build_watch_chapter.py": "4c7ec9981d1a902d914f326a35c215e87da97c3cff4ec433fcecbf61f8302cec",
+  "tools/test_watch_chapter.py": "5c3e30f59e30373c23465c50f9e8c9ed41605937a2d47973621038ba8e743e63",
+  "tools/playtest_watch_chapter.py": "5df0d830852259e90f91471b74f87f7aa8a3bca359655ddd89b5e926cae5fde0",
+  "剧本-雨夜空牌.md": "fd243a19070eb70a4c9a47082bc8e1ed6ece7df890a214c380ca46ea619d7211"
 }
