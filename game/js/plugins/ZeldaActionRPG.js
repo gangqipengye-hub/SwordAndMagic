@@ -40,6 +40,29 @@
     var params = PluginManager.parameters('ZeldaActionRPG');
     var SWORD_COOLDOWN = Number(params['SwordCooldown'] || 16);
     var INVINCIBLE_FRAMES = Number(params['InvincibleFrames'] || 45);
+    // Two physical keys may hold the same movement direction.
+    var directionKeyPeer = {37:65,65:37,38:87,87:38,39:68,68:39,40:83,83:40};
+    var heldDirectionKeys = Object.create(null);
+    var _Input_clear = Input.clear;
+    Input.clear = function() {
+        heldDirectionKeys = Object.create(null);
+        return _Input_clear.apply(this, arguments);
+    };
+    var _Input_onKeyDown = Input._onKeyDown;
+    Input._onKeyDown = function(event) {
+        var result = _Input_onKeyDown.apply(this, arguments);
+        if (directionKeyPeer[event.keyCode]) heldDirectionKeys[event.keyCode] = true;
+        return result;
+    };
+    var _Input_onKeyUp = Input._onKeyUp;
+    Input._onKeyUp = function(event) {
+        var key = event.keyCode;
+        var peer = directionKeyPeer[key];
+        delete heldDirectionKeys[key];
+        if (peer && heldDirectionKeys[peer] && this.keyMapper[key] === this.keyMapper[peer]) return;
+        return _Input_onKeyUp.apply(this, arguments);
+    };
+
     var TURN_BUFFER_FRAMES = 8;
     var DASH_TILES = 2;
 
