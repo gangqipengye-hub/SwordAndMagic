@@ -23,5 +23,9 @@
   "game/js/plugins/NightLedger.js": "3862a25d04f6bcedaa15280f0c6fe2ae7352bfd21feed4f95a4f41b4084733c9",
   "tools/build_closure_chapter.py": "c6f6d76165e335450a8a4c02e19778fd62f7059e7f8218bb80c463a8f6282741",
   "tools/playtest_closure_chapter.py": "925e2a2adac813d7fe4bd9f8f1fb49b568d6ba82f506cb5ef16efc2de107f5ea",
-  "剧本-夜签空栏.md": "cbb77ad86918fa3aa8b37809dcf1e3680d97094c22f99c236f64eb0bf9e186df"
+  "剧本-夜签空栏.md": "cbb77ad86918fa3aa8b37809dcf1e3680d97094c22f99c236f64eb0bf9e186df",
+  "tools/build_handoff_chapter.py": "21f16696b97aff72d6b62516cb1b41a6c31fbac6f5922a853ef10c8b1ea82bfa",
+  "tools/playtest_handoff_chapter.py": "6f6ca0bc3ec56dbcc63332d7f3e91952011eee00c7a72490650a3f1b26ab32b7",
+  "tools/test_handoff_chapter.py": "fc2698007e844770145d4473a1bc9a3c5b95f5789bc71cb5e6ffa154ee71b499",
+  "剧本-天亮前的交接.md": "5e8b0419024ecf598a15fda44a005bed05fc94f710dd4788224ca888349b4e16"
 }
