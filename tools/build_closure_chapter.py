@@ -1,7 +1,7 @@
 """Build the Chapter Five printing room, rubbings archive, and duty room."""
 
 from build_bell_mainline import PUBLIC, SEALED, add_map_info, decorate, paint, room, switched, teleport, var_equals
-from build_bell_story import DECISION, HERO, MIRA, choices, command, event, load, page, reserve, save, se, switch, talk, text, when
+from build_bell_story import DATA, DECISION, HERO, MIRA, choices, command, event, load, page, reserve, save, se, switch, talk, text, when
 from build_north_dike import FINISHED as DIKE_CLOSED, WARD, WARD_FOLLOWUP, enable_plugin, safe_exit
 from build_sluice_chapter import CEN
 
@@ -13,6 +13,7 @@ PRESS, RECORDS, DUTY = 19, 20, 21
 PRESS_NAME = "王都·公报校印间"
 RECORDS_NAME = "王都·值房副库"
 DUTY_NAME = "北堤·夜班值房"
+DUTY_FOLLOWUP = "第二趟药车放行单"
 DOCKET = "夜签案卷"
 PRINTER = ("校印员苏絮", "People2", 1)
 KEEPER = ("保管员何弦", "People2", 3)
@@ -302,10 +303,16 @@ def build():
     for id_, name in ((PRESS, PRESS_NAME), (RECORDS, RECORDS_NAME), (DUTY, DUTY_NAME)):
         add_map_info(infos, id_, name, parent_id=2)
     ward_and_guild(ward, guild)
+    duty = duty_floor(template)
+    duty_file = f"Map{DUTY:03}.json"
+    if (DATA / duty_file).is_file():
+        followup = next((e for e in load(duty_file)["events"] if e and e["name"] == DUTY_FOLLOWUP), None)
+        if followup:
+            event(duty, DUTY_FOLLOWUP, followup["x"], followup["y"], *followup["pages"], note=followup["note"])
     files = {
         "Map002.json": guild, "MapInfos.json": infos, f"Map{WARD:03}.json": ward,
         f"Map{PRESS:03}.json": press_floor(template), f"Map{RECORDS:03}.json": records_floor(template),
-        f"Map{DUTY:03}.json": duty_floor(template),
+        duty_file: duty,
     }
     changed = ["plugins.js"] if enable_plugin("NightLedger", "夜签空栏的校样与侧照调查") else []
     changed.extend(name for name, value in files.items() if save(name, value))

@@ -393,6 +393,32 @@
                     Number($gameSwitches.value(106));
                 return { text: traces === 3 ? '从侧门去值房问岑望' : '侧照拓印 (' + traces + '/3)', ready: false };
             }
+        },
+        {
+            id: 15,
+            title: '第六章 · 桥上有车',
+            giver: '北堤夜班值房',
+            acceptSwitch: 108,
+            completeSwitch: 109,
+            reward: '北汛桥通行记录',
+            description: '循第二趟药车的放行单追查单桥临规，向沈栖核对临规和续签的来历。',
+            getProgressInfo: function() {
+                if ($gameSwitches.value(109)) return { text: '单桥临规已归档', ready: true };
+                if ($gameMap.mapId() === 24) {
+                    var readRule = $gameSwitches.value(118);
+                    return { text: readRule ? '向沈栖核对旧规' : '去右桌读夜规续签单', ready: readRule };
+                }
+                if ($gameVariables.value(11) === 1) {
+                    if ($gameSwitches.value(113)) return { text: '带试行记录进值房', ready: false };
+                    if ($gameVariables.value(26) !== 2) return { text: '调检修车进北侧避让湾', ready: false };
+                    if (!$gameSwitches.value(111)) return { text: '试旧闸，留下拒放记录', ready: false };
+                    return { text: $gameSwitches.value(112) ? '用桥牌放行药车' : '在凭据夹换用桥牌', ready: false };
+                }
+                if ($gameSwitches.value(117)) return { text: '带临规原稿进值房', ready: false };
+                var notes = Number($gameSwitches.value(114)) + Number($gameSwitches.value(115)) +
+                    Number($gameSwitches.value(116));
+                return { text: notes === 3 ? '对照三份测记勘验桥砖' : '核对三站测记 (' + notes + '/3)', ready: false };
+            }
         }
     ];
 

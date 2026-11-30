@@ -1,13 +1,16 @@
-# SwordAndMagic v4.8 development handoff
+# SwordAndMagic v4.9 development handoff
 
-The private repository contains the game's story scripts, project plugins, event builders, and playtests. Chapter 5, 《夜签空栏》, picks up the North Dike investigation in the ward. The public addendum opens the movable-type timeline at the printing office, and the three-station receipts open the sidelight rubbings in the duty archive.
+The private repository contains the game's story scripts, project plugins, event builders, and playtests. Chapter 6, 《桥上有车》, follows the second medicine wagon's release slip. The public correction unlocks the rail trial, and the three-station archive unlocks a spatial survey beneath the old bridge.
 
 ## Local development
 
-1. Place a licensed, editable v4.7 project in `game/` alongside these `tools/` and story files. Overlay the project-specific files under `game/js/plugins/`. Keep the full project's engine, assets and plugin configuration in place.
+Apply this branch to the Chapter Five baseline. 《天亮前的交接》 on `dev/river-replies` uses the same map slots. An integration would need distinct map and progress IDs.
+
+1. Place a licensed, editable v4.8 project (or its v4.6/v4.7 predecessor) in `game/` alongside these `tools/` and story files. Overlay the project-specific files under `game/js/plugins/`. Keep the full project's engine, assets and plugin configuration in place.
 2. From a v4.6 base, run `python tools/build_north_dike.py` first to apply 《三站回音》, generate Maps 016–018, and register `DikeFieldwork`.
-3. Run `python tools/build_closure_chapter.py` to generate Maps 019–021, add the ward clue and guild docket, and enable `NightLedger`. Rerun the corresponding builder after editing a source event.
-4. Finish Chapter 4 and open 「医棚夜签旧夹」 in the North Dike ward. The guild's 「夜签案卷」 can also lead you to the ward. In the public route, carry the types to the four trays and use the press. In the sealed route, pick up the lamp and aim from two tiles away before taking each rubbing with E.
+3. From a v4.7 base, run `python tools/build_closure_chapter.py` to generate Maps 019–021 and enable `NightLedger`.
+4. Run `python tools/build_bridge_chapter.py` to generate Maps 022–024, add the release slip and guild docket, and enable `NightBridge`. Rerun the corresponding builder after editing a source event.
+5. After Chapter 5, check 「第二趟药车放行单」 in the night-duty room or follow 「桥运夜规案卷」 in the guild. For the public route, use the switch and crank to clear the span, then compare the old ledger gate and the bridge card. For the sealed route, read the three station records, walk onto the intersection of the three clues, and tap the floor with E.
 
 ## Verification
 
@@ -17,7 +20,14 @@ Run `python tools/test_river_replies.py` for the event logic. The browser playte
 python tools/playtest_sluice_chapter.py path-to-game-or-www
 python tools/playtest_north_dike.py path-to-game-or-www
 python tools/playtest_closure_chapter.py path-to-game-or-www
+python tools/playtest_bridge_chapter.py path-to-game-or-www
 python tools/verify_mv_release.py path-to-packaged-www path-to-release-zip
+```
+
+The Chapter Six playtest can generate both Chapter Five saves in an isolated v4.8 session, then load them in the new build.
+
+```text
+python tools/playtest_bridge_chapter.py path-to-v4.9-www --baseline path-to-v4.8-www
 ```
 
 For cross-version regression, keep the v4.6 and v4.7 builds separate and run:
