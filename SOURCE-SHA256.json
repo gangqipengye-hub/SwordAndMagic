@@ -7,7 +7,7 @@
   "tools/playtest_sluice_chapter.py": "a57ef451dcf9518d933ee25bd85ae2d5ef04f6933671b29396776c394f41fbbe",
   "game/js/plugins/ArchiveSearchlights.js": "9069ba0d30585d70becd74d784117f217862bfafb2b299819c1df33d62ba6a9d",
   "game/js/plugins/SimpleQuestTracker.js": "a61f0117b824bedd4cf26a5eb5d1ced2a8e5398d4e03bbde2ed94ee5d9c87248",
-  "game/js/plugins/ZeldaActionRPG.js": "385598f9f7857cb04b2af4be6827c11549fbcf4fc4dab5de5dab4e96e41d9bf2",
+  "game/js/plugins/ZeldaActionRPG.js": "f7a20b7d1754ea38a2cf99935165eb781534d412bebbfab51deb39c5e42353e1",
   "剧本-那晚没有钟声.md": "c2fbb3cf00b3e4c8263f11aacb91e43e65c551ffd7c069135869d13c10d5dba0",
   "剧本-王都回执.md": "778043b09bcdb9e18699ccdc8614bca4424da4a40cc801df21942bb2792970d4",
   "剧本-落闸人.md": "db8669ec080efb04d95247b89f3a1376fd83c6944bb5f3e32eed8dd463db6fd3",
@@ -28,7 +28,7 @@
   "tools/build_bridge_chapter.py": "e814c42a0ca6ad0017fb1b0c07f761cf006fa6fa2adae7cc6d70a1136df88d22",
   "tools/playtest_bridge_chapter.py": "ff1ab471937b071a608933b7d928a8c034fa8e6e1d377524606b43509a64aa91",
   "剧本-桥上有车.md": "73c1f7634bcdb31aa2d51d73c0ee75d37926952ba124f507d48b6ab8268149be",
-  "tools/playtest_action_feel.py": "1995a1e783ad0ba6de2b76d92e19ecad6b8bb1cb34733287e0005099f98cb0d5",
+  "tools/playtest_action_feel.py": "e2cd0f4b06fffa0ee8617a7637dc0306540ee34f8ee5913e079792500fd1fcec",
   "tools/playtest_action_save_migration.py": "4cab6f2ef3ed7cec283b6428cb0193b3997d69092bb245d7c20aaa8cd3052004",
   "tools/playtest_direction_aliases.py": "19a27ffec7cb2cd854ff67a290493381a5ebe05aae678b3e502aba119c019237"
 }

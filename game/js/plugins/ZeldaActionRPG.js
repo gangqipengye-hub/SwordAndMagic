@@ -46,6 +46,11 @@
     var _Input_clear = Input.clear;
     Input.clear = function() {
         heldDirectionKeys = Object.create(null);
+        if ($gameTemp) {
+            $gameTemp._arpgTurnFrames = 0;
+            $gameTemp._arpgLastDirection = 0;
+            $gameTemp._arpgShiftDown = false;
+        }
         return _Input_clear.apply(this, arguments);
     };
     var _Input_onKeyDown = Input._onKeyDown;

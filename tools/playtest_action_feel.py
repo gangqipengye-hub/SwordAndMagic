@@ -152,6 +152,29 @@ INPUT_TRIAL = r"""() => {
     frame(55);
     result.cancelQueuedExit = [player.x - sx, player.y - sy];
 
+    // Alt-Tab clears a queued walking turn without interrupting the active step.
+    player.locate(sx, sy);
+    key('keydown', 39);
+    frame();
+    key('keyup', 39);
+    for (let i = 0; player.isMoving() &&
+             (player.x - player._realX) / player.distancePerFrame() > 4 && i < 30; i++) frame();
+    tap(40);
+    result.walkInFlightOnBlur = player.isMoving();
+    window.dispatchEvent(new Event('blur'));
+    frame(55);
+    result.walkAfterBlur = [player.x - sx, player.y - sy];
+
+    // The dodge still finishes both tiles, but the pre-blur turn must be discarded.
+    player.locate(sx, sy);
+    player.setDirection(6);
+    tap(16);
+    tap(83);
+    result.dodgeInFlightOnBlur = map._arpgDashFrames > 0 && player.x < sx + 2;
+    window.dispatchEvent(new Event('blur'));
+    frame(55);
+    result.dodgeAfterBlur = [player.x - sx, player.y - sy];
+
     // Isolate the collision check from events by trying a blocked tile-map edge.
     let wall;
     for (let y = 1; y < map.height() - 1 && !wall; y++) {
@@ -205,6 +228,7 @@ def main():
     parser.add_argument("game", nargs="?", type=Path, default=Path(__file__).resolve().parents[1] / "game")
     parser.add_argument("--baseline", type=Path, help="also measure an original v4.9 game or www")
     parser.add_argument("--previous", type=Path, help="original v4.9.2 to reproduce the early-roll dropped input")
+    parser.add_argument("--focus-baseline", type=Path, help="original v4.9.4 to reproduce a queued turn surviving blur")
     args = parser.parse_args()
     if args.baseline:
         original = measure(args.baseline)
@@ -212,6 +236,10 @@ def main():
     if args.previous:
         previous = measure(args.previous)
         assert previous["earlyTurnInFlight"] and previous["earlyDodgeExit"] == [2, 0], previous
+    if args.focus_baseline:
+        original = measure(args.focus_baseline)
+        assert original["walkInFlightOnBlur"] and original["dodgeInFlightOnBlur"], original
+        assert original["walkAfterBlur"] == [1, 1] and original["dodgeAfterBlur"] == [2, 1], original
     fixed = measure(args.game)
     assert fixed["stop"] == [1, 0], fixed
     assert fixed["corner"] == [1, 1], fixed
@@ -223,9 +251,11 @@ def main():
     assert fixed["exitFromDodge"] == [2, 1], fixed
     assert fixed["earlyTurnInFlight"] and not fixed["earlyTurnSteeredRoll"], fixed
     assert fixed["earlyDodgeExit"] == [2, 1] and fixed["cancelQueuedExit"] == [2, 0], fixed
+    assert fixed["walkInFlightOnBlur"] and fixed["dodgeInFlightOnBlur"], fixed
+    assert fixed["walkAfterBlur"] == [1, 0] and fixed["dodgeAfterBlur"] == [2, 0], fixed
     assert fixed["wallCooldown"] == 0, fixed
     assert not fixed["shiftRuns"] and not fixed["shiftSlowsAlwaysDash"], fixed
-    print("Passed single-step stop, buffered corner, directional dodge, wall collision, guard release and sprint settings.")
+    print("Passed single-step stop, buffered corner, directional dodge, wall collision, guard release, sprint settings and focus-loss cleanup.")
 
 
 if __name__ == "__main__":
