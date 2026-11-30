@@ -14,7 +14,7 @@ v4.9.7 在墙角会沿仍按住的侧向移动，转向一旦可走就接上。�
 
 入口：第六章结案后，去北堤桥运值房查看「沈栖的雨夜值班条」，或在公会「桥运夜规案卷」选择「接续雨夜空牌」。
 
-源级回归：`python tools/test_watch_chapter.py`。本机有完整素材与两份旧工程时，运行 `python tools/playtest_watch_chapter.py path-to-updated-game --baseline path-to-v4.9.7 --chapter-five path-to-v4.8`，从实打的旧存档验证。开发分支不附 Windows 试玩包。
+源级回归：`python tools/test_watch_chapter.py`。本机有完整素材与两份旧工程时，运行 `python tools/playtest_watch_chapter.py path-to-updated-game --baseline path-to-v4.9.7 --chapter-five path-to-v4.8`，从实打的旧存档验证。开发分支不附 Windows 试玩包。已有 v4.9.7 Windows ZIP 时，也可运行 `python tools/package_watch_chapter.py path-to-v4.9.7.zip`，从本地原包生成独立的第七章预览包。工具验证所有未修改文件的 SHA-256，不覆盖原包，且不复制个人存档。
 
 ## 剧本
 
