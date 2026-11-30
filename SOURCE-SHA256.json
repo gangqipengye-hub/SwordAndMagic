@@ -35,13 +35,13 @@
   "tools/playtest_dodge_buffer.py": "4177dfdbe7099d3072b2094f9fdddc41c789337a77c2053aff3ab3f9d65e32fe",
   "tools/playtest_corner_walk.py": "97b9aa5367eb004a145a075a0c553fcf61db6dd59eae2d1a26dc3cba8864d41c",
   "tools/playtest_dodge_transitions.py": "f8eb735b935d2e6d4565d5a6dbc25ef073b90aee0474717269994a2ebf971825",
-  "tools/build_watch_chapter.py": "0fd0fd52e8ecdf448d0c13b00339b0654c3e6c102683acd3474c9334bd768da0",
+  "tools/build_watch_chapter.py": "d30a6939ece94c93630e59371774861216aeeab27939b577ec0c3bc490f4b250",
   "tools/test_watch_chapter.py": "5c3e30f59e30373c23465c50f9e8c9ed41605937a2d47973621038ba8e743e63",
   "tools/playtest_watch_chapter.py": "5df0d830852259e90f91471b74f87f7aa8a3bca359655ddd89b5e926cae5fde0",
-  "剧本-雨夜空牌.md": "5f5fc58e7e732cba85c409a65ad2cbe231cad9d5651acd19b95fb14016ee2f63",
+  "剧本-雨夜空牌.md": "e0a475d0b65dc91a1ce492c65bbbb50fff01a930df0814a964607cbf8c9d8c3a",
   "tools/package_watch_chapter.py": "e1d520f2fc250b80b809d9622c0364d52d96861005d4f7412d6033e2cb64fda2",
   "tools/test_package_watch_chapter.py": "80dddc93530eaa95c36cecc1dc497dd928e7c285b4afe0672bd44d0d7e38e537",
-  "tools/build_first_ferry.py": "5486c9b3d8c60466412ccece96daa14d19f3fb68d39a707db8720acb957296be",
-  "tools/test_first_ferry.py": "88f57e9129bdbacc3919de72909cec6fe9ec6085b057770bf787489ca342ba39",
-  "剧本-第一班渡船.md": "e9ab6c28f4a93de776254c830178cf4da4e4a650ba599512bafaa124fd879db5"
+  "tools/build_first_ferry.py": "32c111a622b40926475f66b253d880965041eabf59702423c7d47ece77d3ea05",
+  "tools/test_first_ferry.py": "fc31a8d7c3c45fec5438c7ba242ba1777e050d672fbef9664a54fa1155d8af60",
+  "剧本-第一班渡船.md": "097ee88bd79260d46c4e2333f54a28f8603e725809db406f5b4839261361d588"
 }

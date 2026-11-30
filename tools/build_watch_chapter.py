@@ -17,6 +17,7 @@ END_PUBLIC, END_SEALED = "签发双刻放行单", "把空牌交南站验收"
 LIN = ("分水工林栎", "People2", 0)
 LU = ("西端值守露珂", "People1", 1)
 QIN = ("医师秦禾", "People1", 5)
+YU = ("老闸工余舟", "People2", 4)
 
 
 def set_register(id_, value, label):
@@ -25,6 +26,10 @@ def set_register(id_, value, label):
 
 def entry():
     return [
+        *talk(YU, "多摆那只杯子别收。最后过来的人手总是最冷。",
+              "你笑什么？我今晚说的是你，明晚就不一定了。"),
+        *talk(SHEN, "余舟今晚守南闸。水侧撤路封了，只能从高侧过去。",
+              "他带着一根备用顶杆。我叫卫苔先去清点人。"),
         *when(var_equals(DECISION, PUBLIC), [
             *talk(SHEN, "药车停了，我让它停的。桥腰漫水，低棚还有人守药。", "林栎的妹妹在那儿抬药箱。他看不见低棚的水尺。"),
             *talk(QIN, "水轮在给低棚抽水，不能一关了事。", "我留在这儿接低棚的响片。你去分水房，别让桥替我们回答。"),
@@ -47,6 +52,8 @@ def close_lines(route):
 
 
 def connect(office, guild):
+    event(office, "余舟多摆的杯子", 6, 10,
+          page(text("杯沿擦干了。底下压着一张纸：给最后一个过桥的人。"), tile=162, on=BRIDGE_CLOSED))
     event(office, ENTRY, 11, 10,
           page(priority=0, through=True), page(entry(), tile=162, on=BRIDGE_CLOSED),
           page(close_lines(PUBLIC), tile=162, on=FINISHED, outcome=PUBLIC),

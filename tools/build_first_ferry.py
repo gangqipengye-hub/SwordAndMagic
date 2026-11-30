@@ -8,13 +8,14 @@ from build_watch_chapter import FINISHED as WATCH_CLOSED, PUMP, STATIONS, PUMP_N
 
 HEARING, LANDING = 27, 28
 HEARING_NAME, LANDING_NAME = "北堤·晨渡公验台", "北堤·晨渡交接栈"
-ACCEPTED, TIDE_NOTE, SHED_NOTE, END = range(124, 128)
+ACCEPTED, TIDE_NOTE, SHED_NOTE, END, TESTED_GATE = range(124, 129)
 HOUR, TICKET, CRATE = range(30, 33)
 PUBLIC_ENTRY, SEALED_ENTRY = "带双刻单去晨渡公验", "带递牌回执去晨渡栈"
 PUBLIC_END, SEALED_END = "把实测更正贴在渡牌上", "收下两站无名确认"
 QIN = ("医师秦禾", "People1", 5)
 LIN = ("分水工林栎", "People2", 0)
 WEST = ("西栈值守卫苔", "People2", 2)
+YU = ("老闸工余舟", "People2", 4)
 
 
 def note_action(flag, *lines, tile=162):
@@ -28,9 +29,35 @@ def finish(label, lines, alternate):
 def receipt(route):
     if route == PUBLIC:
         return text("晨渡公开更正", "05:18 停渡保低棚；05:26 实测解除。",
-                    "一联留渡牌，一联留低棚。两处都留错记的划痕。")
+                    "一联留渡牌，一联留低棚。两处都留错记的划痕。",
+                    "南闸撤离经过由卫苔实名签见证。余舟没有回来。")
     return text("晨渡无名验收", "东站先收急箱，西站后补常箱；双点一短为本班验记。",
-                "两站各留验记，原证词继续封存。")
+                "两站各留验记，原证词继续封存。",
+                "卫苔接了南闸。她自己的那页证词可由她自己公开。")
+
+
+def gate_trial(room):
+    brace = text("模型顶杆撑住横梁。这样两只手都能空出来。")
+    drop = [se("Switch1"), *text("你手一放，没撑的闸板立刻落下。"), switch(TESTED_GATE)]
+    event(room, "余舟留的手闸模型", 7, 7,
+          page([*text("小木闸上盖着余舟的纸条：撑竖杆的石槽若被冲掉，闸得由内侧的人一直拉住。",
+                      "别猜松手会怎样。先把手柄抬起来试一次。"),
+                *choices(("用顶杆试撑", brace), ("抬起再松手", drop), ("先不试", []))], tile=484))
+
+
+def keeper_loss(route):
+    common = [
+        *talk(WEST, "水把顶杆底下的石槽冲掉了。余舟在内侧拉闸，让我贴着高墙过去。",
+              "我喊他松手来追。他说我还差半步。等我过去，外头的人够不到手柄。"),
+        *talk(QIN, "他们从下游把他送到医棚。卫苔，他没有撑过来。"),
+        *text("卫苔把两只手放在余舟留的杯子上。她是最后一个过来的。"),
+    ]
+    if route == PUBLIC:
+        return [*common, *talk(WEST, "我愿意签名。写清是余舟让我先走，也写清顶杆为什么撑不住。",
+                               "不能把下一班的命也挂在一只手上。")]
+    return [*common, *talk(WEST, "先把石槽坏了这件事报出去。我的名字和他说的话，我想自己留一晚。",
+                            "等我想讲的时候，别替我把那一句写成别的。"),
+            *text("秦禾把经过和人名分成两页。卫苔拿走自己的那一页。")]
 
 
 def attach(pump, stations):
@@ -56,6 +83,7 @@ def return_gate(area, target):
 def hearing(template):
     room = stone_room(template, HEARING_NAME, bgm="Town2")
     return_gate(room, PUMP)
+    gate_trial(room)
     event(room, "桥房原水尺", 4, 7, note_action(
         TIDE_NOTE, "05:12 桥道已低于警线。05:18 桥道仍合格。",
         "这一联只能证明桥道能过，不证明低棚安全。"))
@@ -83,12 +111,12 @@ def hearing(template):
         when(var_equals(HOUR, 3),
              finish(PUBLIC_END, [*talk(QIN, "把误抄的字划掉，别撕。", "昨夜林栎的妹妹先喊停。她不在这里，不代表可以替她签。"),
                                 *talk(LIN, "我来还碗。她说下班前还想喝一口。", "这回我会在窗外敲两下，等她回答再进去。"),
-                                 *receipt(PUBLIC)], "再核对"),
+                                 *keeper_loss(PUBLIC), *receipt(PUBLIC)], "再核对"),
              text("低棚触线写对了。解除得看低棚销警，而不是桥道先干。")),
         text("这次停渡是谁看到哪一道警线？先把停渡的原因写对。"))
     event(room, "秦禾的公验桌", 9, 5,
           page(when(switched(TIDE_NOTE),
-                    when(switched(SHED_NOTE), review, text("缺低棚实测。去东面木牌读留底单。")),
+                    when(switched(SHED_NOTE), when(switched(TESTED_GATE), review, text("先试余舟留的手闸模型。")), text("缺低棚实测。去东面木牌读留底单。")),
                     text("缺桥道实测。去西面查原水尺。")), tile=162),
           page(receipt(PUBLIC), tile=162, on=END))
     return room
@@ -97,6 +125,7 @@ def hearing(template):
 def landing(template):
     room = stone_room(template, LANDING_NAME, bgm="Town2")
     return_gate(room, STATIONS)
+    gate_trial(room)
     event(room, "双点木牌", 6, 11, note_action(
         TIDE_NOTE, "两点跟一短：本班。单长线：昨日退回。",
         "东站急箱先到，西站接常箱。一次只能抬一箱。"))
@@ -133,11 +162,11 @@ def landing(template):
     west = [set_value(CRATE, 0), set_value(TICKET, 2),
             *talk(WEST, "名单留在原柜。我们只对箱次和验记。"),
             *text("露珂在岸边吃完冷粥。装灰箱的船靠上来，她抬手，也敲了两下。"),
-            *receipt(SEALED)]
+            *keeper_loss(SEALED), *receipt(SEALED)]
     event(room, "西站收常箱", 4, 5,
           page(when(var_equals(TICKET, 1),
                     when(var_equals(CRATE, 2),
-                         finish(SEALED_END, west, "先不交"),
+                         when(switched(TESTED_GATE), finish(SEALED_END, west, "先不交"), text("先试余舟留的手闸模型。")),
                          text("急箱回执到了。西站只接灰绳常箱。")),
                     text("先等东站确认急箱。常箱退回不会丢。")), tile=162),
           page(receipt(SEALED), tile=162, on=END))
@@ -153,7 +182,8 @@ def build():
         raise ValueError("Apply Chapter Seven first.")
     before = system["switches"][:], system["variables"][:]
     for id_, name in ((ACCEPTED, "第八章晨渡已出发"), (TIDE_NOTE, "第八章已读首份凭据"),
-                      (SHED_NOTE, "第八章已读次份凭据"), (END, "第八章晨渡已结案")):
+                      (SHED_NOTE, "第八章已读次份凭据"), (END, "第八章晨渡已结案"),
+                      (TESTED_GATE, "第八章实测手闸模型")):
         reserve(system["switches"], id_, name)
     for id_, name in ((HOUR, "晨渡解除刻"), (TICKET, "晨渡更正理由或交箱进度"), (CRATE, "晨渡携带箱")):
         reserve(system["variables"], id_, name)

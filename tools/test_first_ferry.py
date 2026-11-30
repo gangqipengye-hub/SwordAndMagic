@@ -48,11 +48,17 @@ class FerryTest(unittest.TestCase):
             r.run(verdict)
             self.assertIn("缺低棚", r.lines[0])
             r.run(find(area, "低棚留底单"))
+            r.run(verdict)
+            self.assertIn("手闸模型", r.lines[0])
+            r.run(find(area, "余舟留的手闸模型"), "用顶杆试撑")
+            self.assertNotIn(ferry.TESTED_GATE, r.switches)
+            r.run(find(area, "余舟留的手闸模型"), "抬起再松手")
             if (cause, time) == (2, 3):
                 r.run(verdict, "再核对")
                 self.assertNotIn(ferry.END, r.switches)
                 r.run(verdict, ferry.PUBLIC_END)
                 self.assertIn(ferry.END, r.switches)
+                self.assertTrue(any("我愿意签名" in line for line in r.lines))
                 r.run(verdict)
                 self.assertIn("晨渡公开更正", r.lines)
             else:
@@ -83,12 +89,16 @@ class FerryTest(unittest.TestCase):
         action("蓝绳急箱")
         self.assertEqual(r.values[ferry.CRATE], 0)
         action("灰绳常箱")
+        action("西站收常箱")
+        self.assertIn("手闸模型", r.lines[0])
+        action("余舟留的手闸模型", "抬起再松手")
         action("西站收常箱", "先不交")
         self.assertEqual(r.values[ferry.CRATE], 2)
         action("西站收常箱", ferry.SEALED_END)
         self.assertIn(ferry.END, r.switches)
         self.assertEqual(r.values[ferry.CRATE], 0)
         self.assertIn("晨渡无名验收", r.lines)
+        self.assertTrue(any("我想自己留一晚" in line for line in r.lines))
 
 
 if __name__ == "__main__":
