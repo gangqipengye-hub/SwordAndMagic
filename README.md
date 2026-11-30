@@ -16,6 +16,10 @@ v4.9.7 在墙角会沿仍按住的侧向移动，转向一旦可走就接上。�
 
 源级回归：`python tools/test_watch_chapter.py`。本机有完整素材与两份旧工程时，运行 `python tools/playtest_watch_chapter.py path-to-updated-game --baseline path-to-v4.9.7 --chapter-five path-to-v4.8`，从实打的旧存档验证。开发分支不附 Windows 试玩包。已有 v4.9.7 Windows ZIP 时，也可运行 `python tools/package_watch_chapter.py path-to-v4.9.7.zip`，从本地原包生成独立的第七章预览包。工具验证所有未修改文件的 SHA-256，不覆盖原包，且不复制个人存档。
 
+## 第八章开发分支
+
+先生成第七章，再运行 `python tools/build_first_ferry.py`。结案后，公开线在分水房读「清晨待复的双刻单」，封存线在交岗廊读「清晨待发的双点空牌」。剧情分别接续低棚自己的水尺与露珂的验记；源码测试运行 `python tools/test_first_ferry.py`。第八章尚未加入仅生成第七章的本地 ZIP 打包工具。
+
 ## 剧本
 
 - [那晚没有钟声](剧本-那晚没有钟声.md)
@@ -26,6 +30,7 @@ v4.9.7 在墙角会沿仍按住的侧向移动，转向一旦可走就接上。�
 - [第五章 · 夜签空栏](剧本-夜签空栏.md)
 - [第六章 · 桥上有车](剧本-桥上有车.md)
 - [第七章 · 雨夜空牌](剧本-雨夜空牌.md)
+- [第八章 · 第一班渡船](剧本-第一班渡船.md)
 
 ## 本地开发
 

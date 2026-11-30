@@ -16,6 +16,7 @@ PUBLIC_ENTRY, SEALED_ENTRY = "凭试行公报去分水房", "凭三站会签条�
 END_PUBLIC, END_SEALED = "签发双刻放行单", "把空牌交南站验收"
 LIN = ("分水工林栎", "People2", 0)
 LU = ("西端值守露珂", "People1", 1)
+QIN = ("医师秦禾", "People1", 5)
 
 
 def set_register(id_, value, label):
@@ -25,11 +26,13 @@ def set_register(id_, value, label):
 def entry():
     return [
         *when(var_equals(DECISION, PUBLIC), [
-            *talk(SHEN, "新规刚试行，雨就打进桥腰了。", "分水房要给药车留下干路，也不能让低棚进水。"),
+            *talk(SHEN, "药车停了，我让它停的。桥腰漫水，低棚还有人守药。", "林栎的妹妹在那儿抬药箱。他看不见低棚的水尺。"),
+            *talk(QIN, "水轮在给低棚抽水，不能一关了事。", "我留在这儿接低棚的响片。你去分水房，别让桥替我们回答。"),
             *choices((PUBLIC_ENTRY, [switch(STARTED), *teleport(PUMP, 9, 12, 8)]), ("先不出发", [])),
         ]),
         *when(var_equals(DECISION, SEALED), [
-            *talk(SHEN, "雨把交岗钟淹了。西端的离桥刻还没送到南站。", "证词封套继续封着。带上记号，不必带人名。"),
+            *talk(SHEN, "西端看见前车出去，南站没听见钟，还扣着下一趟。", "他们做得没错。不见对岸确认就开闸，才会再堵一回。"),
+            *talk(QIN, "低棚的两只药箱挪不上来。等会儿还得劳烦两站。", "去替露珂送这一刻。我们有递牌的办法，不必拆她的封套。"),
             *choices((SEALED_ENTRY, [switch(STARTED), *teleport(STATIONS, 9, 12, 8)]), ("先不出发", [])),
         ]),
     ]
@@ -84,10 +87,15 @@ def meter():
 def pump_room(template):
     room = stone_room(template, PUMP_NAME, bgm="Town2")
     paint(room, 0, 4, 7, 14, 7, 1572)
+    event(room, "两只碗", 6, 11,
+          page(text("两只倒扣的碗。小的碗沿磕掉了一角。", "碗底压着一句：你再说不饿，我连你的也吃了。"), tile=162),
+          page(text("小碗翻过来了。大碗挪到炉边，还温着。"), tile=162, on=FINISHED))
     event(room, "分水工林栎", 10, 11,
-          page(talk(LIN, "先读墙上的水尺铭牌。", "总闸给两条水道供水，岔闸只改流向，不改总量。"),
+          page(talk(LIN, "小碗别放炉沿。那是我妹的。她嫌我把粥熬得能砌墙。",
+                    "水轮抽棚底的积水；闸关小了，水轮先罢工。",
+                    "看铭牌。总闸管多少水，岔闸管水往哪去。"),
                sprite=LIN[1], index=LIN[2], fixed=False),
-          page(talk(LIN, "桥房抄了一刻，棚里也抄了一刻。", "再下急雨，低棚不必等门房来问了。"),
+          page(talk(LIN, "她说粥凉了没关系，叫我别把盐当糖。", "明天低棚自己报数。我把小碗送过去，顺便听她骂。"),
                sprite=LIN[1], index=LIN[2], fixed=False, on=FINISHED))
     event(room, "水尺铭牌", 9, 6, page(text(
         "水轮至少吃四格，总闸不能再小。",
@@ -108,7 +116,8 @@ def pump_room(template):
                   meter())
     event(room, "双刻水尺", 9, 8, page(gauges, tile=162))
     end = [se("Book2"), *talk(HERO, "桥道干，不等于低棚安全。以后要留两次实刻。"),
-           *talk(LIN, "这趟放行。下一趟换班时我去低棚报数。"),
+           *text("传话孔响了两下。低棚接到安全回报。"),
+           *talk(LIN, "她每次喊吃饭都敲两下。我还以为她只会催我。", "我签桥道这一刻。她那一刻，让她自己签。"),
            switch(FINISHED), *close_lines(PUBLIC)]
     event(room, "雨夜放行柄", 9, 4,
           page(when(var_equals(INTAKE, 1),
@@ -131,11 +140,13 @@ def courier_room(template):
         *text("纸背抄了三刻：21:34 为准行，21:41 为离桥，21:43 为回棚。"),
         switch(READ_CLOCK)], tile=162))
     event(room, "中站挂钩", 9, 5, page([
-        *text("一号钩是回库，三号钩是待修。二号钩空，牌孔印是双点。"),
+        *text("一号钩是回库，三号钩是待修。二号钩空，牌孔印是双点。",
+              "两点只是说我收到了，不等于你可以替我抬门档。"),
         switch(READ_HOOK)], tile=162))
     west = choices(
         ("抄 21:34 准行", text("这刻是车出发前签的，不能当离桥。")),
-        ("抄 21:41 离桥", [set_value(DELIVERY, 1), se("Book1"), *talk(LU, "好，下一站只验钩，不验姓名。")]),
+        ("抄 21:41 离桥", [set_value(DELIVERY, 1), se("Book1"), *talk(LU, "我哥叫我进门先敲两下。不是催，是让他知道我回来了。",
+                  "我用这个记号值班。下一站验钩，不验姓名。")]),
         ("抄 21:43 回棚", text("这刻是卸药后签的，不能当离桥。")), ("先不抄", []))
     event(room, "西端值守露珂", 4, 6,
           page(when(var_equals(DELIVERY, 0),
@@ -144,7 +155,7 @@ def courier_room(template):
                          text("先看南侧的交岗告示。我只交离桥刻。")),
                     talk(LU, "你抄的是 21:41。没有名字，只有离桥实刻。")),
                sprite=LU[1], index=LU[2], fixed=False),
-          page(talk(LU, "南站回给我两点灯光。我就知道他们确实收到了。", "我留下来值这一班。封套还是封的。"),
+          page(talk(LU, "南站回了两点。我以为只有家里有人会等这一下。", "我留下来值这一班。封套还是封的。"),
                sprite=LU[1], index=LU[2], fixed=False, on=FINISHED))
     middle = choices(
         ("挂一号", text("一号是回库，空牌不能在这里验证。")),
@@ -156,7 +167,7 @@ def courier_room(template):
                          when(switched(READ_HOOK), middle, text("先看北侧挂钩的印记。")),
                          text("双点已经验过，带上这联到东侧南站信灯。"))), tile=162))
     end = [se("Book2"), *text("南站接车灯亮了。进桥的药车收到的是时刻和钩印。",
-                             "露珂把写着自己姓名的旧封套带回柜台，没有拆。"),
+                             "远处亮了两短闪。露珂没开封套，把吃了一半的粥端回窗边。"),
            switch(FINISHED), *close_lines(SEALED)]
     event(room, "南站接车灯", 14, 7,
           page(when(var_equals(DELIVERY, 2),
