@@ -49,6 +49,7 @@
     var keyboardPressId = 0;
     var heldShiftKeys = [];
     var shiftPressPending = false;
+    var swordPressPending = false;
     var _Input_clear = Input.clear;
     Input.clear = function() {
         heldDirectionKeys = Object.create(null);
@@ -57,18 +58,24 @@
         keyboardPressId = 0;
         heldShiftKeys.length = 0;
         shiftPressPending = false;
+        clearHeroSwordInput();
         if ($gameTemp) {
             $gameTemp._arpgTurnDirection = 0;
             $gameTemp._arpgQueuedDash = 0;
             $gameTemp._arpgKeyboardPressId = 0;
             $gameTemp._arpgLastDirection = 0;
             $gameTemp._arpgShiftDown = false;
+            $gameTemp._arpgSwordButtonDown = false;
         }
         return _Input_clear.apply(this, arguments);
     };
     var _Input_onKeyDown = Input._onKeyDown;
     Input._onKeyDown = function(event) {
         var key = event.keyCode;
+        if (this.keyMapper[key] === 'arpgAttack' && !this.isPressed('arpgAttack')) {
+            if (event.repeat) return;
+            swordPressPending = true;
+        }
         if (this.keyMapper[key] === 'shift') {
             var location = event.location || 0;
             if (heldShiftKeys.indexOf(location) === -1) {
@@ -109,6 +116,7 @@
     };
 
     var DASH_BUFFER_FRAMES = 6;
+    var SWORD_BUFFER_FRAMES = 6;
     var DASH_TILES = 2;
 
     // 键位映射：WASD 移动，J/空格挥剑与蓄力，K魔法，L举盾，Shift闪避，Q切法，H喝药，E对话，N雷达
@@ -1904,9 +1912,58 @@
         return heldShiftKeys.length > 0 || Input.isPressed('shift');
     }
 
+    function clearHeroSwordInput() {
+        swordPressPending = false;
+        if ($gameTemp) {
+            $gameTemp._arpgQueuedSword = null;
+            $gameTemp._arpgSwordChargeButton = null;
+        }
+        if ($gameMap) $gameMap._arpgChargeFrames = 0;
+    }
+
+    function queueHeroSword(button) {
+        if ($gameMap._arpgDashFrames > 0 || $gameMap._arpgSwordCd <= SWORD_BUFFER_FRAMES) {
+            if ($gameTemp._arpgQueuedSword !== 'spin') $gameTemp._arpgQueuedSword = 'slash';
+        }
+        if (Input.isPressed(button)) {
+            $gameTemp._arpgSwordChargeButton = button;
+            $gameMap._arpgChargeFrames = 0;
+        }
+    }
+
+    function updateHeroSword() {
+        var button = $gameTemp._arpgSwordChargeButton;
+        if (button) {
+            if (Input.isPressed(button) && (button !== 'ok' || !$gamePlayer.hasInteractiveEventInFront())) {
+                $gameMap._arpgChargeFrames++;
+                if ($gameMap._arpgChargeFrames === 26) {
+                    AudioManager.playSe({ name: 'Flash1', pan: 0, pitch: 130, volume: 75 });
+                }
+            } else {
+                if ($gameMap._arpgChargeFrames >= 26) $gameTemp._arpgQueuedSword = 'spin';
+                $gameMap._arpgChargeFrames = 0;
+                $gameTemp._arpgSwordChargeButton = null;
+            }
+        }
+
+        var attack = $gameTemp._arpgQueuedSword;
+        if (!attack || $gameMap._arpgDashFrames > 0 || $gameMap._arpgHitstop > 0) return;
+        if (attack === 'slash' && $gameMap._arpgSwordCd > 0) return;
+        $gameTemp._arpgQueuedSword = null;
+        if (attack === 'spin') {
+            $gameMap.performHeroSpinAttack();
+        } else {
+            // The next walking turn can aim a strike before the current stride settles.
+            if ($gameTemp._arpgTurnDirection) $gamePlayer.setDirection($gameTemp._arpgTurnDirection);
+            $gameMap.performHeroSwordAttack();
+        }
+    }
+
     var _Scene_Map_start = Scene_Map.prototype.start;
     Scene_Map.prototype.start = function() {
         _Scene_Map_start.call(this);
+        clearHeroSwordInput();
+        $gameTemp._arpgSwordButtonDown = Input.isPressed('arpgAttack');
         shiftPressPending = false;
         $gameTemp._arpgShiftDown = isDodgeHeld();
         $gameTemp._arpgLastDirection = $gamePlayer.getInputDirection();
@@ -1959,6 +2016,8 @@
         $gameTemp._arpgShiftDown = shift;
         $gameTemp._arpgLastDirection = direction;
         if (!this.canMove() || this.isInVehicle() || this.isTransferring()) {
+            clearHeroSwordInput();
+            $gameTemp._arpgSwordButtonDown = Input.isPressed('arpgAttack');
             $gameTemp._arpgTurnDirection = 0;
             $gameTemp._arpgQueuedDash = 0;
             return _Game_Player_moveByInput.call(this);
@@ -2016,6 +2075,10 @@
     var _Scene_Map_updateScene = Scene_Map.prototype.updateScene;
     Scene_Map.prototype.updateScene = function() {
         _Scene_Map_updateScene.call(this);
+        var swordDown = Input.isPressed('arpgAttack');
+        var newSword = swordPressPending || (swordDown && !$gameTemp._arpgSwordButtonDown);
+        swordPressPending = false;
+        $gameTemp._arpgSwordButtonDown = swordDown;
         if (!SceneManager.isSceneChanging() && !$gameMap.isEventRunning() && !$gameMessage.isBusy()) {
             // 1. 举盾防御（按住 L）
             var holdingGuard = Input.isPressed('arpgGuard');
@@ -2033,20 +2096,15 @@
                 $gameMap.releaseHeroGuard();
             }
 
-            // 3. 轻按挥剑 + 长按 J/空格蓄力旋风斩
-            if (Input.isTriggered('arpgAttack')) {
-                $gameMap.performHeroSwordAttack();
-                $gameMap._arpgChargeFrames = 1;
-            } else if ((Input.isPressed('arpgAttack') || (Input.isPressed('ok') && !$gamePlayer.hasInteractiveEventInFront())) && $gameMap._arpgChargeFrames > 0) {
-                $gameMap._arpgChargeFrames++;
-                if ($gameMap._arpgChargeFrames === 26) {
-                    AudioManager.playSe({ name: 'Flash1', pan: 0, pitch: 130, volume: 75 });
+            // Resolve the attack after map and player updates have settled the dodge and turn.
+            if ($gamePlayer.canMove() && !$gamePlayer.isInVehicle() && !$gamePlayer.isTransferring()) {
+                if (newSword) {
+                    queueHeroSword('arpgAttack');
+                } else if ($gameMap._arpgDashFrames > 0 && Input.isTriggered('ok') &&
+                        !$gamePlayer.hasInteractiveEventInFront()) {
+                    queueHeroSword('ok');
                 }
-            } else if ($gameMap._arpgChargeFrames > 0) {
-                if ($gameMap._arpgChargeFrames >= 26) {
-                    $gameMap.performHeroSpinAttack();
-                }
-                $gameMap._arpgChargeFrames = 0;
+                updateHeroSword();
             }
 
             // 4. E 键专用对话交互
@@ -2078,8 +2136,8 @@
     var _Game_Player_triggerButtonAction = Game_Player.prototype.triggerButtonAction;
     Game_Player.prototype.triggerButtonAction = function() {
         if (Input.isTriggered('ok') && !this.hasInteractiveEventInFront()) {
-            $gameMap.performHeroSwordAttack();
-            $gameMap._arpgChargeFrames = 1;
+            if (!this.isInVehicle() && !this.isTransferring()) queueHeroSword('ok');
+            else return _Game_Player_triggerButtonAction.call(this);
             return true;
         }
         return _Game_Player_triggerButtonAction.call(this);
