@@ -858,6 +858,12 @@
         if (this._arpgShakeFrames > 0) this._arpgShakeFrames--;
         if (this._arpgLungeFrames > 0) this._arpgLungeFrames--;
 
+        if (sceneActive) {
+            if (!this.isEventRunning() && this._arpgHitstop <= 0 && this._arpgDashCd > 0) this._arpgDashCd--;
+            // Accept defense before incoming attacks resolve on this map tick.
+            $gamePlayer.updateHeroDefenseInput();
+        }
+
         if (this.isEventRunning()) {
             this._arpgHitstop = 0;
             this._arpgChargeFrames = 0;
@@ -878,7 +884,6 @@
     Game_Map.prototype.updateArpgCombat = function() {
         if (this._arpgSwordCd > 0) this._arpgSwordCd--;
         if (this._arpgMagicCd > 0) this._arpgMagicCd--;
-        if (this._arpgDashCd > 0) this._arpgDashCd--;
         if (this._arpgInvincible > 0) this._arpgInvincible--;
 
         if (this._arpgComboTimer > 0) {
@@ -1240,6 +1245,14 @@
         this._arpgGuardFrames = 0;
     };
 
+    Game_Map.prototype.raiseHeroGuard = function() {
+        this._arpgGuardWasFixed = $gamePlayer.isDirectionFixed();
+        this._arpgGuarding = true;
+        this._arpgGuardFrames = 0;
+        $gamePlayer.setDirectionFix(true);
+        AudioManager.playSe({ name: 'Equip1', pan: 0, pitch: 130, volume: 65 });
+    };
+
     Game_Map.prototype.advanceHeroDash = function() {
         if ($gamePlayer.isMoving()) return;
         if (this._arpgDashSteps > 0 && $gamePlayer.canPass($gamePlayer.x, $gamePlayer.y, this._arpgDashDir)) {
@@ -1262,7 +1275,9 @@
         this._arpgDashFrames = 1;
         this._arpgDashDir = direction;
         this._arpgDashSteps = DASH_TILES;
-        this._arpgInvincible = Math.max(this._arpgInvincible, 13);
+        // Combat decrements the timer later this tick unless hitstop is active.
+        var protection = this._arpgHitstop > 0 ? 13 : 14;
+        this._arpgInvincible = Math.max(this._arpgInvincible, protection);
         this.advanceHeroDash();
         AudioManager.playSe({ name: 'Evasion1', pan: 0, pitch: 120, volume: 85 });
         this.spawnArpgSparks($gamePlayer._realX, $gamePlayer._realY, 8, ['#f4f7ff', '#ff3b5c'], 0.08);
@@ -1993,36 +2008,47 @@
         return 0;
     }
 
-    function updateDodgeInput(newDash, direction, facing) {
-        var cooldown = $gameMap._arpgDashCd;
-        if (newDash && cooldown <= DASH_BUFFER_FRAMES) {
-            $gameTemp._arpgQueuedDash = direction || facing;
-        }
-        if ($gameTemp._arpgQueuedDash && cooldown <= 0 && !$gameMap._arpgDashFrames) {
-            var target = direction || $gameTemp._arpgQueuedDash;
-            $gameTemp._arpgQueuedDash = 0;
-            $gameMap.performHeroDash(target);
-        }
-    }
-
-    var _Game_Player_moveByInput = Game_Player.prototype.moveByInput;
-    Game_Player.prototype.moveByInput = function() {
-        if (!Input.isPressed('arpgGuard')) $gameMap.releaseHeroGuard();
-        var direction = this.getInputDirection();
-        var pressedDirection = pressedMovementDirection(direction);
+    Game_Player.prototype.updateHeroDefenseInput = function() {
         var shift = isDodgeHeld();
         var newDash = shiftPressPending || (shift && !$gameTemp._arpgShiftDown);
         shiftPressPending = false;
         $gameTemp._arpgShiftDown = shift;
+        if (!this.canMove() || this.isInVehicle() || this.isTransferring()) {
+            $gameTemp._arpgQueuedDash = 0;
+            $gameMap.releaseHeroGuard();
+            return;
+        }
+        var freshDirection = $gameTemp._arpgKeyboardPressId !== keyboardPressId ? lastKeyboardDirection : 0;
+        var direction = freshDirection || this.getInputDirection();
+        var cooldown = $gameMap._arpgDashCd;
+        if (newDash && cooldown <= DASH_BUFFER_FRAMES) {
+            $gameTemp._arpgQueuedDash = direction || this.direction();
+        }
+        if ($gameTemp._arpgQueuedDash && cooldown <= 0 && !$gameMap._arpgDashFrames) {
+            var target = direction || $gameTemp._arpgQueuedDash;
+            $gameTemp._arpgQueuedDash = 0;
+            $gameMap.performHeroDash(walkAlongWall(this, target));
+        }
+
+        if (!Input.isPressed('arpgGuard') || $gameMap._arpgDashFrames > 0) {
+            $gameMap.releaseHeroGuard();
+        } else if (!$gameMap._arpgGuarding) {
+            if (!this.isMoving() && direction) this.setDirection(walkAlongWall(this, direction));
+            $gameMap.raiseHeroGuard();
+        }
+    };
+
+    var _Game_Player_moveByInput = Game_Player.prototype.moveByInput;
+    Game_Player.prototype.moveByInput = function() {
+        var direction = this.getInputDirection();
+        var pressedDirection = pressedMovementDirection(direction);
         $gameTemp._arpgLastDirection = direction;
         if (!this.canMove() || this.isInVehicle() || this.isTransferring()) {
             clearHeroSwordInput();
             $gameTemp._arpgSwordButtonDown = Input.isPressed('arpgAttack');
             $gameTemp._arpgTurnDirection = 0;
-            $gameTemp._arpgQueuedDash = 0;
             return _Game_Player_moveByInput.call(this);
         }
-        updateDodgeInput(newDash, pressedDirection || direction, this.direction());
 
         var dodging = $gameMap._arpgDashFrames > 0;
         if (dodging || this.isMoving()) {
@@ -2082,16 +2108,11 @@
         if (!SceneManager.isSceneChanging() && !$gameMap.isEventRunning() && !$gameMessage.isBusy()) {
             // 1. 举盾防御（按住 L）
             var holdingGuard = Input.isPressed('arpgGuard');
-            if (holdingGuard && $gameMap._arpgDashFrames <= 0) {
-                if (!$gameMap._arpgGuarding) {
-                    $gameMap._arpgGuardWasFixed = $gamePlayer.isDirectionFixed();
-                    $gameMap._arpgGuarding = true;
-                    $gameMap._arpgGuardFrames = 1;
-                    $gamePlayer.setDirectionFix(true);
-                    AudioManager.playSe({ name: 'Equip1', pan: 0, pitch: 130, volume: 65 });
-                } else {
-                    $gameMap._arpgGuardFrames++;
-                }
+            if (holdingGuard && $gameMap._arpgDashFrames <= 0 &&
+                    $gamePlayer.canMove() && !$gamePlayer.isInVehicle() && !$gamePlayer.isTransferring()) {
+                // A held shield can come back up on the frame the roll settles.
+                if (!$gameMap._arpgGuarding) $gameMap.raiseHeroGuard();
+                $gameMap._arpgGuardFrames++;
             } else if ($gameMap._arpgGuarding) {
                 $gameMap.releaseHeroGuard();
             }
