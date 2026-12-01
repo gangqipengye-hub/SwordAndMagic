@@ -18,7 +18,11 @@ v4.9.7 在墙角会沿仍按住的侧向移动，转向一旦可走就接上。�
 
 ## 第八章开发分支
 
-先生成第七章，再运行 `python tools/build_first_ferry.py`。结案后，公开线在分水房读「清晨待复的双刻单」，封存线在交岗廊读「清晨待发的双点空牌」。剧情分别接续低棚自己的水尺与露珂的验记；源码测试运行 `python tools/test_first_ferry.py`。第八章尚未加入仅生成第七章的本地 ZIP 打包工具。
+先生成第七章，再运行 `python tools/build_first_ferry.py`。结案后，公开线在分水房读「清晨待复的双刻单」，封存线在交岗廊读「清晨待发的双点空牌」。剧情分别接续低棚自己的水尺与露珂的验记；源码测试运行 `python tools/test_first_ferry.py`。第七、八章可从原始 v4.9.7 Windows ZIP 一次生成：
+
+`python tools/package_watch_chapter.py --include-ferry "path-to-v4.9.7.zip"`
+
+默认在原包旁生成 `SwordAndMagic_Win_Chapters7-8_Preview.zip`；不带此选项时仍只打包第七章。两种模式都不覆盖已有文件，保留原有图像、音乐和运行时，并从新包排除个人存档。解压后运行 `Game.exe`；不要把未确认发行授权的完整包上传到仓库。
 
 ## 剧本
 

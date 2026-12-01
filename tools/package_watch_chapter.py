@@ -1,4 +1,4 @@
-"""Build a separate Chapter Seven Windows ZIP from an existing v4.9.7 ZIP."""
+"""Build a separate Chapter Seven (optionally Eight) Windows ZIP from an existing v4.9.7 ZIP."""
 import argparse
 from pathlib import Path, PurePosixPath
 import os
@@ -11,6 +11,7 @@ import zipfile
 import build_bell_mainline as mainline
 import build_bell_story as story
 import build_watch_chapter as watch
+import build_first_ferry as ferry
 from verify_mv_release import digest, key, register
 
 INPUT = {"System.json", "MapInfos.json", "Map002.json", "Map008.json", "Map024.json"}
@@ -50,7 +51,8 @@ def data_prefix(entries):
     return prefix
 
 
-def create(base, output):
+def create(base, output, *, include_ferry=False):
+    expected = OUTPUT | ({"Map027.json", "Map028.json"} if include_ferry else set())
     base, output = base.resolve(), output.absolute()
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Will not overwrite: {output}")
@@ -62,7 +64,7 @@ def create(base, output):
         with zipfile.ZipFile(base) as src:
             original = members(src)
             prefix = data_prefix(original)
-            for name in sorted(INPUT | OUTPUT):
+            for name in sorted(INPUT | expected):
                 src_name = prefix + name
                 if src_name not in original:
                     if name in INPUT:
@@ -74,9 +76,11 @@ def create(base, output):
                     shutil.copyfileobj(f, out)
             with patch.object(story, "DATA", data), patch.object(mainline, "DATA", data):
                 watch.build()
-            if not all((data / name).is_file() for name in OUTPUT):
-                raise ValueError("Incomplete Chapter Seven output.")
-            replacements = {prefix + name: data / name for name in OUTPUT}
+                if include_ferry:
+                    ferry.build()
+            if not all((data / name).is_file() for name in expected):
+                raise ValueError("Incomplete chapter output.")
+            replacements = {prefix + name: data / name for name in expected}
             unchanged = {n: i for n, i in original.items() if n not in replacements and not is_save(n)}
             with zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=3) as dest:
                 for name, item in unchanged.items():
@@ -110,10 +114,12 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("base", type=Path, help="Existing Windows v4.9.7 archive")
     p.add_argument("output", type=Path, nargs="?", help="New archive; defaults beside the input")
+    p.add_argument("--include-ferry", action="store_true", help="Include Chapter Eight after Chapter Seven")
     a = p.parse_args()
-    output = a.output or a.base.with_name("SwordAndMagic_Win_Chapter7_Preview.zip")
+    suffix = "Chapters7-8" if a.include_ferry else "Chapter7"
+    output = a.output or a.base.with_name(f"SwordAndMagic_Win_{suffix}_Preview.zip")
     try:
-        media = create(a.base, output)
+        media = create(a.base, output, include_ferry=a.include_ferry)
     except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as e:
         p.exit(1, f"Build failed: {e}\n")
     print(f"OK: {output} (bit-identical img files: {media['img']}; audio files: {media['audio']})")

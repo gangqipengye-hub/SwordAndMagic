@@ -3,10 +3,13 @@ import hashlib
 import json
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 import unittest
 from zipfile import ZipFile
 
 import build_bridge_chapter as bridge
+import build_first_ferry as ferry
 import package_watch_chapter as pack
 import test_watch_chapter as fixtures
 
@@ -45,6 +48,30 @@ class PackageTest(unittest.TestCase):
                 self.assertEqual(new["versionId"], 501)
                 for number in (25, 26):
                     self.assertTrue(json.loads(z.read(prefix + f"www/data/Map{number:03}.json"))["events"])
+            full = root / "SwordAndMagic_Win_Chapters7-8_Preview.zip"
+            subprocess.run([sys.executable, "-B", str(Path(pack.__file__).resolve()),
+                            "--include-ferry", str(base)], check=True, capture_output=True)
+            self.assertEqual(hashlib.sha256(base.read_bytes()).digest(), old_digest)
+            with ZipFile(full) as z:
+                self.assertFalse(any(pack.is_save(n) for n in z.namelist()))
+                for name, value in kept.items():
+                    self.assertEqual(z.read(prefix + name), value)
+
+                def data(name):
+                    return json.loads(z.read(prefix + "www/data/" + name + ".json"))
+
+                self.assertEqual(data("System")["versionId"], 502)
+                self.assertTrue(data("System")["switches"][ferry.END])
+                for number, name in ((ferry.HEARING, ferry.HEARING_NAME), (ferry.LANDING, ferry.LANDING_NAME)):
+                    self.assertEqual(data(f"Map{number:03}")["displayName"], name)
+                    self.assertEqual(data("MapInfos")[number]["id"], number)
+                for number, target in ((ferry.PUMP, ferry.HEARING), (ferry.STATIONS, ferry.LANDING)):
+                    page_commands = (cmd for event in data(f"Map{number:03}")["events"] if event
+                                     for page in event["pages"] for cmd in page["list"])
+                    self.assertTrue(any(c["code"] == 201 and c["parameters"][:2] == [0, target]
+                                        for c in page_commands))
+            with ZipFile(output) as z:
+                self.assertNotIn(prefix + "www/data/Map027.json", z.namelist())
             new_digest = hashlib.sha256(output.read_bytes()).digest()
             with self.assertRaises(FileExistsError):
                 pack.create(base, output)
