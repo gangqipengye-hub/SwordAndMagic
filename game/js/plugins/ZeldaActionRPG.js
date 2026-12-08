@@ -125,10 +125,14 @@
     var HERO_GUARD_SLOWDOWN = 0.8;
     var DASH_MOVE_SPEED = 6;
     // Connected swings hold still long enough to read, without eating the sword buffer.
-    var IMPACT_SLASH = { hitstop: 4, shakeFrames: 8, shakeMag: 4, lunge: 1.45 };
-    var IMPACT_HEAVY = { hitstop: 6, shakeFrames: 10, shakeMag: 5, lunge: 1.7 };
-    var IMPACT_SPIN = { hitstop: 7, shakeFrames: 11, shakeMag: 6 };
+    // poseAngle is the blade offset from facing, in radians, held for the whole hitstop.
+    // poseSpin is how far a spin has turned, as a fraction of its full arc.
+    var IMPACT_SLASH = { hitstop: 4, shakeFrames: 8, shakeMag: 4, lunge: 1.45, poseAngle: 0 };
+    var IMPACT_HEAVY = { hitstop: 6, shakeFrames: 10, shakeMag: 5, lunge: 1.7, poseAngle: 0.35 };
+    var IMPACT_SPIN = { hitstop: 7, shakeFrames: 11, shakeMag: 6, poseSpin: 0.25 };
     var IMPACT_PROJECTILE = { hitstop: 3, shakeFrames: 5, shakeMag: 3 };
+    // sin((frames / 8) * PI) is 1 here, so the body holds the extended hit instead of the windup.
+    var LUNGE_CONTACT_FRAMES = 4;
     var HIT_RECOIL_FRAMES = 7;
     var HIT_RECOIL_PIXELS = 11;
     var SWORD_HITSTUN = 8;
@@ -873,7 +877,10 @@
     var _Game_Map_update = Game_Map.prototype.update;
     Game_Map.prototype.update = function(sceneActive) {
         if (this._arpgShakeFrames > 0) this._arpgShakeFrames--;
-        if (this._arpgLungeFrames > 0) this._arpgLungeFrames--;
+        // The screen keeps shaking. The swing pose stays on the contact frame until the freeze ends.
+        if (this._arpgLungeFrames > 0 && !(sceneActive && !this.isEventRunning() && this._arpgHitstop > 0)) {
+            this._arpgLungeFrames--;
+        }
 
         if (sceneActive) {
             if (!this.isEventRunning() && this._arpgHitstop <= 0 && this._arpgDashCd > 0) this._arpgDashCd--;
@@ -1303,12 +1310,41 @@
         this.spawnArpgSparks($gamePlayer._realX, $gamePlayer._realY, 8, ['#f4f7ff', '#ff3b5c'], 0.08);
     };
 
+    function slashLifeForAngle(maxLife, targetOffset) {
+        var best = Math.max(1, maxLife - 1);
+        var bestAbs = 99;
+        for (var life = 1; life < maxLife; life++) {
+            var progress = 1 - life / maxLife;
+            var eased = 1 - Math.pow(1 - progress, 2.1);
+            var offset = -1.35 + eased * 2.65;
+            var delta = Math.abs(offset - targetOffset);
+            if (delta < bestAbs) {
+                bestAbs = delta;
+                best = life;
+            }
+        }
+        return best;
+    }
+
     Game_Map.prototype.applyArpgStrikeImpact = function(profile) {
         if (!profile) return;
         this._arpgHitstop = Math.max(this._arpgHitstop || 0, profile.hitstop || 0);
         this._arpgShakeFrames = Math.max(this._arpgShakeFrames || 0, profile.shakeFrames || 0);
         this._arpgShakeMag = Math.max(this._arpgShakeMag || 0, profile.shakeMag || 0);
-        if (profile.lunge) this._arpgLungeScale = Math.max(this._arpgLungeScale || 1, profile.lunge);
+        if (profile.lunge) {
+            this._arpgLungeScale = Math.max(this._arpgLungeScale || 1, profile.lunge);
+            this._arpgLungeFrames = LUNGE_CONTACT_FRAMES;
+        }
+        var slashes = this._arpgSlashes;
+        var slash = slashes && slashes[slashes.length - 1];
+        // A swing spawned this frame is still on its first pose. Park it on the hit.
+        if (slash && slash.life === slash.maxLife) {
+            if (typeof profile.poseAngle === 'number') {
+                slash.life = slashLifeForAngle(slash.maxLife, profile.poseAngle);
+            } else if (typeof profile.poseSpin === 'number') {
+                slash.life = Math.max(1, Math.min(slash.maxLife - 1, Math.round(slash.maxLife * (1 - profile.poseSpin))));
+            }
+        }
     };
 
     Game_Map.prototype.applyArpgHitRecoil = function(ev, dx, dy) {
@@ -1988,12 +2024,14 @@
     function updateHeroSword() {
         var button = $gameTemp._arpgSwordChargeButton;
         if (button) {
-            if (Input.isPressed(button) && (button !== 'ok' || !$gamePlayer.hasInteractiveEventInFront())) {
+            var swingFrozen = $gameMap._arpgHitstop > 0 || $gameMap._arpgHitstopFrozen;
+            var holdingCharge = Input.isPressed(button) && (button !== 'ok' || !$gamePlayer.hasInteractiveEventInFront());
+            if (holdingCharge && !swingFrozen) {
                 $gameMap._arpgChargeFrames++;
                 if ($gameMap._arpgChargeFrames === 26) {
                     AudioManager.playSe({ name: 'Flash1', pan: 0, pitch: 130, volume: 75 });
                 }
-            } else {
+            } else if (!holdingCharge) {
                 if ($gameMap._arpgChargeFrames >= 26) $gameTemp._arpgQueuedSword = 'spin';
                 $gameMap._arpgChargeFrames = 0;
                 $gameTemp._arpgSwordChargeButton = null;
