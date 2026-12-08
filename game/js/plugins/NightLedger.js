@@ -11,6 +11,11 @@
     var TIMES = ['', '21:12', '21:24', '21:27', '21:30'];
     var SLOT_NUMBERS = ['一', '二', '三', '四'];
     var FIRST_SLOT = 22;
+    var TAG_W = 84;
+    var TAG_H = 24;
+    var BEAM_BLOCKED = 0.48;
+    var BEAM_SHORT = 1.45;
+    var BEAM_REACH = 2.08;
 
     function mapHas(tag) {
         return Boolean($dataMap && $dataMap.meta && $dataMap.meta[tag]);
@@ -28,19 +33,19 @@
         var y = map.roundYWithDirection(player.y, direction);
         var dx = direction === 4 ? -1 : direction === 6 ? 1 : 0;
         var dy = direction === 8 ? -1 : direction === 2 ? 1 : 0;
-        var path = { dx: dx, dy: dy, length: 0.48, target: null };
+        var path = { dx: dx, dy: dy, length: BEAM_BLOCKED, target: null };
         if (!player.isMapPassable(player.x, player.y, direction) ||
                 map.eventsXyNt(x, y).some(function (e) { return e.isNormalPriority(); })) {
             return path;
         }
-        path.length = 1.45;
+        path.length = BEAM_SHORT;
         if (!map.isPassable(x, y, direction)) return path;
         var tx = map.roundXWithDirection(x, direction);
         var ty = map.roundYWithDirection(y, direction);
         path.target = map.eventsXyNt(tx, ty).find(function (e) {
             return !e._erased && Number(tags(e).LedgerTrace) === direction;
         }) || null;
-        if (path.target || map.isPassable(tx, ty, 10 - direction)) path.length = 2.08;
+        if (path.target || map.isPassable(tx, ty, 10 - direction)) path.length = BEAM_REACH;
         return path;
     }
 
@@ -67,7 +72,7 @@
     };
 
     function addTag(tilemap, event, type, slot) {
-        var sprite = new Sprite(new Bitmap(84, 24));
+        var sprite = new Sprite(new Bitmap(TAG_W, TAG_H));
         sprite.anchor.set(0.5, 1);
         sprite.z = 5;
         tilemap.addChild(sprite);
@@ -109,12 +114,12 @@
             note.label = label;
             var bitmap = sprite.bitmap;
             bitmap.clear();
-            bitmap.fillRect(0, 0, 84, 24, 'rgba(32,26,24,0.92)');
-            bitmap.fillRect(1, 22, 82, 1, type && !taken ? '#cda16c' : '#72665b');
+            bitmap.fillRect(0, 0, TAG_W, TAG_H, 'rgba(32,26,24,0.92)');
+            bitmap.fillRect(1, TAG_H - 2, TAG_W - 2, 1, type && !taken ? '#cda16c' : '#72665b');
             bitmap.fontSize = 16;
             bitmap.outlineWidth = 2;
             bitmap.textColor = type && !taken ? '#ffe4bc' : '#ddd0c0';
-            bitmap.drawText(label, 1, 0, 82, 23, 'center');
+            bitmap.drawText(label, 1, 0, TAG_W - 2, TAG_H - 1, 'center');
         });
     }
 

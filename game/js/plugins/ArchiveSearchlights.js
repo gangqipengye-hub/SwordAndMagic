@@ -12,6 +12,10 @@
     var STEPS = { 2: [0, 1], 4: [-1, 0], 6: [1, 0], 8: [0, -1] };
     var CHAPTER_FINISHED = 86;
     var HELD_COPY = 91;
+    // Same tile the chapter builder uses for the archive entrance.
+    var RESET_X = 9;
+    var RESET_Y = 13;
+    var RESET_DIR = 8;
 
     function isArchive() {
         return Boolean($dataMap && $dataMap.meta && $dataMap.meta.ArchiveScans);
@@ -70,8 +74,8 @@
         var hadCopy = $gameSwitches.value(HELD_COPY);
         if (hadCopy) $gameSwitches.setValue(HELD_COPY, false);
         $gameTemp.clearDestination();
-        $gamePlayer.locate(9, 13);
-        $gamePlayer.setDirection(8);
+        $gamePlayer.locate(RESET_X, RESET_Y);
+        $gamePlayer.setDirection(RESET_DIR);
         map._archiveClock = 0;
         updateSight(map);
         AudioManager.playSe({ name: 'Bell2', volume: 58, pitch: 92, pan: 0 });
