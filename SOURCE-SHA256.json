@@ -36,5 +36,8 @@
   "tools/playtest_corner_walk.py": "97b9aa5367eb004a145a075a0c553fcf61db6dd59eae2d1a26dc3cba8864d41c",
   "tools/playtest_dodge_transitions.py": "f8eb735b935d2e6d4565d5a6dbc25ef073b90aee0474717269994a2ebf971825",
   "tools/playtest_combat_landing.py": "1c8547e4afb5ad5d397957ee93211ffd76324282177ebb7377529f4cc29bb400",
-  "tools/playtest_mine_boss.py": "5df7a37cce116486896740ef41185ccc70922bf761bab3c36344370d7681575b"
+  "tools/playtest_mine_boss.py": "5df7a37cce116486896740ef41185ccc70922bf761bab3c36344370d7681575b",
+  "tools/action_input_harness.js": "7b6ab205f8bdaa38e5c6a6a896173306f01f19f81052b9625acf3a41ae740800",
+  "tools/test_action_invariants.py": "6a773860f29cf6d26123bc2403b3e428e45eb5f68eb5600046475066a6d4a0ec",
+  "tools/test_story_hooks.py": "3c4299cc3ff4222369cdaa10b0eb35c2d547e6961e26e4e777d031d1db3112cd"
 }
