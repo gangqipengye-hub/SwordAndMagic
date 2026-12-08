@@ -136,6 +136,18 @@
     var HIT_RECOIL_FRAMES = 7;
     var HIT_RECOIL_PIXELS = 11;
     var SWORD_HITSTUN = 8;
+    // Visual cadence only. Cooldown and the 6-frame buffers stay on the v4.9.8 window.
+    var SWING_BEATS = [
+        { life: 13, pitch: 108, lunge: 1.00 },
+        { life: 10, pitch: 124, lunge: 1.55 },
+        { life: 15, pitch: 96, lunge: 1.90 }
+    ];
+    var DODGE_SLASH = { life: 10, pitch: 128, lunge: 1.85 };
+    var STEP_LAG_PIXELS = 6;
+    var TURN_LEAD_PIXELS = 4;
+    var SHIELD_KICK_FRAMES = 5;
+    var SHIELD_KICK_PIXELS = 7;
+    var SHIELD_CATCH_STOP = 2;
 
     // 键位映射：WASD 移动，J/空格挥剑与蓄力，K魔法，L举盾，Shift闪避，Q切法，H喝药，E对话，N雷达
     Input.keyMapper[87] = 'up';           // W
@@ -521,6 +533,10 @@
             burnTimer: 0,
             burnTick: 0,
             hurtFlash: 0,
+            hurtKind: '',
+            recoil: 0,
+            recoilX: 0,
+            recoilY: 0,
             dummyBurstDmg: 0,
             dummyTimer: 0,
             dead: false
@@ -844,6 +860,10 @@
         this._arpgLungeFrames = 0;
         this._arpgLungeScale = 1;
         this._arpgLungeDir = 2;
+        this._arpgShieldKick = 0;
+        this._arpgShieldKickX = 0;
+        this._arpgShieldKickY = 0;
+        this._arpgSwingBeat = 0;
         this._arpgChargeFrames = 0;
         this._arpgGuarding = false;
         this._arpgGuardFrames = 0;
@@ -877,10 +897,10 @@
     var _Game_Map_update = Game_Map.prototype.update;
     Game_Map.prototype.update = function(sceneActive) {
         if (this._arpgShakeFrames > 0) this._arpgShakeFrames--;
-        // The screen keeps shaking. The swing pose stays on the contact frame until the freeze ends.
-        if (this._arpgLungeFrames > 0 && !(sceneActive && !this.isEventRunning() && this._arpgHitstop > 0)) {
-            this._arpgLungeFrames--;
-        }
+        // The screen keeps shaking. The swing pose and the shield catch stay put until the freeze ends.
+        var poseFrozen = sceneActive && !this.isEventRunning() && this._arpgHitstop > 0;
+        if (this._arpgLungeFrames > 0 && !poseFrozen) this._arpgLungeFrames--;
+        if (this._arpgShieldKick > 0 && !poseFrozen) this._arpgShieldKick--;
 
         if (sceneActive) {
             if (!this.isEventRunning() && this._arpgHitstop <= 0 && this._arpgDashCd > 0) this._arpgDashCd--;
@@ -917,6 +937,7 @@
             this._arpgComboTimer--;
             if (this._arpgComboTimer === 0) {
                 this._arpgCombo = 0;
+                this._arpgSwingBeat = 0;
             }
         }
 
@@ -1347,7 +1368,7 @@
         }
     };
 
-    Game_Map.prototype.applyArpgHitRecoil = function(ev, dx, dy) {
+    Game_Map.prototype.applyArpgHitRecoil = function(ev, dx, dy, allowStun) {
         var st = ev && ev._arpg;
         if (!st || st.dead) return;
         var len = Math.hypot(dx, dy);
@@ -1356,7 +1377,14 @@
         st.recoilX = dx / len;
         st.recoilY = dy / len;
         // Boss patterns and the combo dummy keep their own timing. Other foes flinch.
-        if (!st.isBoss && !st.isDummy) st.stunTimer = Math.max(st.stunTimer || 0, SWORD_HITSTUN);
+        if (allowStun !== false && !st.isBoss && !st.isDummy) st.stunTimer = Math.max(st.stunTimer || 0, SWORD_HITSTUN);
+    };
+
+    Game_Map.prototype.refundStrikeTempo = function() {
+        // Hitstop already holds the pose. Give those frames back so the 6-frame buffer still lands on the same beat.
+        var refund = this._arpgHitstop || 0;
+        if (refund <= 0 || this._arpgSwordCd <= SWORD_BUFFER_FRAMES) return;
+        this._arpgSwordCd = Math.max(SWORD_BUFFER_FRAMES + 1, this._arpgSwordCd - refund);
     };
 
     Game_Map.prototype.performHeroSwordAttack = function() {
@@ -1371,12 +1399,16 @@
         var elemId = getWeaponElement(actor);
         var vis = getWeaponVisual(actor);
         var comboMult = 1 + Math.min(0.24, (this._arpgCombo || 0) * 0.02);
+        var linked = Boolean($gameTemp && $gameTemp._arpgDodgeSlash);
+        if ($gameTemp) $gameTemp._arpgDodgeSlash = false;
+        var beat = (this._arpgCombo || 0) > 0 ? (this._arpgSwingBeat || 0) % SWING_BEATS.length : 0;
+        var swing = linked ? DODGE_SLASH : SWING_BEATS[beat];
 
         this._arpgLungeFrames = 8;
-        this._arpgLungeScale = 1;
+        this._arpgLungeScale = swing.lunge;
         this._arpgLungeDir = dir;
 
-        AudioManager.playSe({ name: 'Slash1', pan: 0, pitch: 112, volume: 85 });
+        AudioManager.playSe({ name: 'Slash1', pan: 0, pitch: swing.pitch, volume: 85 });
         if (elemId === 2) AudioManager.playSe({ name: 'Fire1', pan: 0, pitch: 120, volume: 65 });
         if (elemId === 4) AudioManager.playSe({ name: 'Thunder2', pan: 0, pitch: 120, volume: 65 });
 
@@ -1392,8 +1424,8 @@
             row: vis.row,
             col: vis.col,
             scale: vis.scale,
-            life: 13,
-            maxLife: 13
+            life: swing.life,
+            maxLife: swing.life
         });
 
         this.spawnArpgSparks($gamePlayer._realX + v.x * 0.65, $gamePlayer._realY + v.y * 0.65, 4, [vis.rim, vis.core], 0.06, baseAng, 1.4);
@@ -1438,7 +1470,11 @@
             }
         }
 
-        if (hitCount > 0) this.applyArpgStrikeImpact(heavyHit ? IMPACT_HEAVY : IMPACT_SLASH);
+        if (hitCount > 0) {
+            this.applyArpgStrikeImpact(heavyHit ? IMPACT_HEAVY : IMPACT_SLASH);
+            this._arpgSwingBeat = (beat + 1) % SWING_BEATS.length;
+            this.refundStrikeTempo();
+        }
 
         if (actor.hp >= actor.mhp) {
             AudioManager.playSe({ name: 'Wind4', pan: 0, pitch: 120, volume: 60 });
@@ -1468,9 +1504,11 @@
         this._arpgSwordCd = SWORD_COOLDOWN + 6;
         var elemId = getWeaponElement(actor);
         var vis = getWeaponVisual(actor);
+        var linked = Boolean($gameTemp && $gameTemp._arpgDodgeSlash);
+        if ($gameTemp) $gameTemp._arpgDodgeSlash = false;
 
-        AudioManager.playSe({ name: 'Sword4', pan: 0, pitch: 105, volume: 95 });
-        this.spawnShockwaveRing($gamePlayer._realX, $gamePlayer._realY, 2.2, vis.rim);
+        AudioManager.playSe({ name: 'Sword4', pan: 0, pitch: linked ? 118 : 105, volume: 95 });
+        this.spawnShockwaveRing($gamePlayer._realX, $gamePlayer._realY, linked ? 2.45 : 2.2, vis.rim);
         this.spawnArpgSparks($gamePlayer._realX, $gamePlayer._realY, 18, [vis.rim, vis.core, '#ffd700'], 0.14);
         this._arpgSlashes.push({
             uid: this.nextArpgUid(),
@@ -1517,7 +1555,11 @@
                 hitCount++;
             }
         }
-        if (hitCount > 0) this.applyArpgStrikeImpact(IMPACT_SPIN);
+        if (hitCount > 0) {
+            this.applyArpgStrikeImpact(IMPACT_SPIN);
+            this._arpgSwingBeat = 0;
+            this.refundStrikeTempo();
+        }
     };
 
     Game_Map.prototype.performHeroMagic = function() {
@@ -1648,6 +1690,7 @@
                 var r2 = getEnemyElementRate(o._arpg.db, 4);
                 var d2 = Math.max(1, Math.round((actor.mat * 2.5 - o._arpg.mdf * 1.0) * r2));
                 this.damageArpgEnemy(o, d2, r2 > 1.05 ? 'weak' : 'normal', 4);
+                this.applyArpgHitRecoil(o, o._realX - ev._realX, o._realY - ev._realY, false);
             }
         }
 
@@ -1668,6 +1711,7 @@
         if (!st || st.dead) return;
         st.hp = Math.max(0, st.hp - dmg);
         st.hurtFlash = 14;
+        st.hurtKind = flag || 'normal';
 
         // 战术连击木桩结算：累计连击或伤害解锁Switch 31并赠木桩破限徽章！
         if (st.isDummy) {
@@ -1808,6 +1852,24 @@
         return dot >= -0.2; // 约 200° 正前方广角扇区皆可盾防
     };
 
+    Game_Map.prototype.catchHeroShield = function(srcX, srcY) {
+        var dx = $gamePlayer._realX - srcX;
+        var dy = $gamePlayer._realY - srcY;
+        var len = Math.hypot(dx, dy);
+        if (len < 0.05) {
+            var back = dirVec(10 - $gamePlayer.direction());
+            dx = back.x;
+            dy = back.y;
+            len = 1;
+        }
+        this._arpgShieldKick = SHIELD_KICK_FRAMES;
+        this._arpgShieldKickX = dx / len;
+        this._arpgShieldKickY = dy / len;
+        this._arpgHitstop = Math.max(this._arpgHitstop || 0, SHIELD_CATCH_STOP);
+        this._arpgShakeFrames = Math.max(this._arpgShakeFrames || 0, 6);
+        this._arpgShakeMag = Math.max(this._arpgShakeMag || 0, 3);
+    };
+
     Game_Map.prototype.tryReflectOrBlockProjectile = function(proj) {
         if (this._arpgInvincible > 0) return false;
         var actor = getHeroActor();
@@ -1820,6 +1882,7 @@
                 AudioManager.playSe({ name: 'Parry', pan: 0, pitch: 125, volume: 95 });
                 this._arpgInvincible = 14;
                 this._arpgHitstop = 3;
+                this.catchHeroShield(proj.x, proj.y);
                 this.spawnShockwaveRing($gamePlayer._realX, $gamePlayer._realY, 1.0, '#66eeff');
                 this.spawnArpgSparks(proj.x, proj.y, 12, ['#ffd700', '#66eeff', '#ffffff'], 0.12);
                 this.spawnArpgPopup($gamePlayer._realX, $gamePlayer._realY - 0.9, isParry ? '精准弹反!' : '镜盾反射!', '#66eeff');
@@ -1835,6 +1898,7 @@
             var rawDmg = Math.max(5, Math.round(proj.power * 1.5 - actor.mdf * 0.8));
             var blocked = Math.max(1, Math.round(rawDmg * (1 - sh.blockRate)));
             this.applyHeroDamage(blocked, null, true);
+            this.catchHeroShield(proj.x, proj.y);
             return false;
         }
 
@@ -1856,6 +1920,7 @@
                 AudioManager.playSe({ name: 'Parry', pan: 0, pitch: 125, volume: 95 });
                 this._arpgInvincible = 16;
                 this._arpgHitstop = 3;
+                this.catchHeroShield(ev._realX, ev._realY);
                 ev._arpg.stunTimer = 50;
                 this.knockbackArpgEnemy(ev, ev._realX - $gamePlayer._realX, ev._realY - $gamePlayer._realY);
                 this.spawnShockwaveRing($gamePlayer._realX, $gamePlayer._realY, 1.1, '#ffd700');
@@ -1866,6 +1931,7 @@
             AudioManager.playSe({ name: 'Parry', pan: 0, pitch: 90, volume: 80 });
             dmg = Math.max(1, Math.round(dmg * (1 - sh.blockRate)));
             this.applyHeroDamage(dmg, ev, true);
+            this.catchHeroShield(ev._realX, ev._realY);
             return;
         }
         this.applyHeroDamage(dmg, ev, false);
@@ -1881,6 +1947,7 @@
             dmg = Math.max(2, Math.round(dmg * (1 - sh.blockRate * 0.85)));
             AudioManager.playSe({ name: 'Parry', pan: 0, pitch: 85, volume: 85 });
             this.applyHeroDamage(dmg, ev, true);
+            this.catchHeroShield(ev._realX, ev._realY);
             return;
         }
         this.applyHeroDamage(dmg, ev, false);
@@ -2007,6 +2074,7 @@
         if ($gameTemp) {
             $gameTemp._arpgQueuedSword = null;
             $gameTemp._arpgSwordChargeButton = null;
+            $gameTemp._arpgDodgeSlash = false;
         }
         if ($gameMap) $gameMap._arpgChargeFrames = 0;
     }
@@ -2014,6 +2082,7 @@
     function queueHeroSword(button) {
         if ($gameMap._arpgDashFrames > 0 || $gameMap._arpgSwordCd <= SWORD_BUFFER_FRAMES) {
             if ($gameTemp._arpgQueuedSword !== 'spin') $gameTemp._arpgQueuedSword = 'slash';
+            if ($gameMap._arpgDashFrames > 0) $gameTemp._arpgDodgeSlash = true;
         }
         if (Input.isPressed(button)) {
             $gameTemp._arpgSwordChargeButton = button;
@@ -2273,15 +2342,51 @@
                 this.x += Math.round(lv.x * 8 * lungeScale * lt);
                 this.y += Math.round(lv.y * 6 * lungeScale * lt);
             }
+            // Weight and turn lean are drawn only. direction() and the tile step stay with v4.9.6–v4.9.9.
+            var heroFrozen = $gameMap && ($gameMap._arpgHitstop > 0 || $gameMap._arpgHitstopFrozen);
+            if ($gameMap && !heroFrozen) {
+                if ($gameMap._arpgGuarding) {
+                    var brace = dirVec($gamePlayer.direction());
+                    this.x -= Math.round(brace.x * 3);
+                    this.y -= Math.round(brace.y * 2);
+                } else if ($gamePlayer.isMoving() && !$gameMap._arpgDashFrames && !($gameMap._arpgLungeFrames > 0)) {
+                    var remain = Math.abs($gamePlayer.x - $gamePlayer._realX) + Math.abs($gamePlayer.y - $gamePlayer._realY);
+                    var lag = Math.round(Math.min(1, remain * 2.2) * STEP_LAG_PIXELS);
+                    var stride = dirVec(strideDirection($gamePlayer) || $gamePlayer.direction());
+                    this.x -= Math.round(stride.x * lag);
+                    this.y -= Math.round(stride.y * lag);
+                }
+                var turnLead = $gameTemp && $gameTemp._arpgTurnDirection;
+                if (turnLead && turnLead !== $gamePlayer.direction()) {
+                    var lead = dirVec(turnLead);
+                    this.x += lead.x * TURN_LEAD_PIXELS;
+                    this.y += lead.y * TURN_LEAD_PIXELS;
+                }
+            }
+            if ($gameMap && $gameMap._arpgShieldKick > 0) {
+                var shieldKick = $gameMap._arpgShieldKick / SHIELD_KICK_FRAMES;
+                this.x += Math.round(($gameMap._arpgShieldKickX || 0) * SHIELD_KICK_PIXELS * shieldKick);
+                this.y += Math.round(($gameMap._arpgShieldKickY || 0) * SHIELD_KICK_PIXELS * 0.75 * shieldKick);
+            }
         } else if (this._character instanceof Game_Event && this._character._arpg) {
             var st = this._character._arpg;
             if (st.recoil > 0) {
                 var kick = st.recoil / HIT_RECOIL_FRAMES;
                 this.x += Math.round((st.recoilX || 0) * HIT_RECOIL_PIXELS * kick);
                 this.y += Math.round((st.recoilY || 0) * HIT_RECOIL_PIXELS * 0.75 * kick);
+                this.scale.x = 1 + 0.18 * kick;
+                this.scale.y = 1 - 0.16 * kick;
+                this._arpgSquash = true;
+            } else if (this._arpgSquash) {
+                this.scale.x = 1;
+                this.scale.y = 1;
+                this._arpgSquash = false;
             }
             if (st.hurtFlash > 0) {
-                this.setBlendColor([255, 255, 255, 210]);
+                var flash = st.hurtKind === 'weak' ? [255, 214, 70, 220]
+                    : (st.hurtKind === 'resist' ? [150, 186, 255, 200]
+                    : (st.hurtKind === 'burn' ? [255, 120, 40, 210] : [255, 255, 255, 210]));
+                this.setBlendColor(flash);
             } else if (st.stunTimer > 0) {
                 this.setBlendColor([100, 220, 255, (Math.floor(st.stunTimer / 3) % 2 === 0) ? 180 : 60]);
             } else if (st.chargingTimer > 0) {
@@ -2883,7 +2988,7 @@
             sctx.beginPath();
             sctx.arc(0, 0, 21, -0.95, 0.95);
             sctx.strokeStyle = isParry ? '#ffd700' : (sh.mirror ? '#66ffff' : '#ff3b5c');
-            sctx.lineWidth = isParry ? 7 : 5;
+            sctx.lineWidth = (isParry ? 7 : 5) + ($gameMap._arpgShieldKick > 0 ? 2 : 0);
             sctx.lineCap = 'round';
             sctx.stroke();
             sctx.beginPath();
@@ -2893,8 +2998,15 @@
             sctx.stroke();
             sctx.restore();
             sbmp._setDirty();
-            this._arpgShieldSprite.x = px + Math.round(gv.x * 12);
-            this._arpgShieldSprite.y = py + 2 + Math.round(gv.y * 12);
+            var shieldPushX = 0;
+            var shieldPushY = 0;
+            if ($gameMap._arpgShieldKick > 0) {
+                var shieldPush = $gameMap._arpgShieldKick / SHIELD_KICK_FRAMES;
+                shieldPushX = Math.round(($gameMap._arpgShieldKickX || 0) * SHIELD_KICK_PIXELS * shieldPush);
+                shieldPushY = Math.round(($gameMap._arpgShieldKickY || 0) * SHIELD_KICK_PIXELS * 0.75 * shieldPush);
+            }
+            this._arpgShieldSprite.x = px + Math.round(gv.x * 12) + shieldPushX;
+            this._arpgShieldSprite.y = py + 2 + Math.round(gv.y * 12) + shieldPushY;
             this._arpgShieldSprite.visible = true;
         } else {
             this._arpgShieldSprite.visible = false;
