@@ -64,6 +64,9 @@ COMBAT_TRIAL = r"""() => {
     function tap(code) {
         key(code, true); frame(); key(code, false); frame();
     }
+    function framesPerTile() {
+        return Math.ceil((1 - 1e-8) / player.distancePerFrame());
+    }
     function reset() {
         Input.clear();
         ConfigManager.alwaysDash = false;
@@ -181,9 +184,10 @@ COMBAT_TRIAL = r"""() => {
     target.locate(cx - 2, cy);
     target._arpg.stunTimer = 0;
     target._arpg.moveCd = 0;
+    const step = framesPerTile();
     key(right, true); key(up, true); frame();
     const slide = [player.x - cx, player.y - cy, player.direction()];
-    frame(16);
+    frame(step);
     key(right, false); key(up, false);
     const cornerExit = [player.x - cx, player.y - cy, player.direction()];
     result.pursuit = {slide, cornerExit, enemyMoved: target.x !== cx - 2 || target.y !== cy};

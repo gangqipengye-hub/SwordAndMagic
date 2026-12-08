@@ -38,12 +38,16 @@ MINE_TRIAL = r"""() => {
     const hero = $gameParty.leader();
     Input.clear();
     ConfigManager.alwaysDash=false;
+    function framesPerTile() {
+        return Math.ceil((1 - 1e-8) / p.distancePerFrame());
+    }
+    const step = framesPerTile();
     p.locate(x,y);
     p.setDirection(side);
     const blocked = !p.isMapPassable(x,y,turn);
     key(keyCodes[side],true); key(keyCodes[turn],true); frame();
     const slide=[p.x,p.y,p.direction()];
-    frame(16);
+    frame(step);
     key(keyCodes[side],false); key(keyCodes[turn],false);
     const exit=[p.x,p.y,p.direction()];
     frame(17);
@@ -64,7 +68,7 @@ MINE_TRIAL = r"""() => {
     p.locate(stairs.x,stairs.y+1);
     p.setDirection(8);
     key(keyCodes[8],true);
-    for(let i=0;i<26&&!p.isTransferring()&&map.mapId()===5;i++)frame();
+    for(let i=0;i<step+10&&!p.isTransferring()&&map.mapId()===5;i++)frame();
     key(keyCodes[8],false);
     return {map:map.mapId(), corner, blocked, slide, exit, hp:hero.hp,
             lateralDodge, blockedDodge, stairsPending:p.isTransferring(), stairsMap:p.newMapId(),

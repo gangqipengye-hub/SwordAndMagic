@@ -19,11 +19,41 @@
  * @max 120
  * @default 45
  *
+ * @param WalkSpeed
+ * @text 步行速度
+ * @type number
+ * @min 1
+ * @max 5
+ * @default 3.4
+ *
+ * @param RunSpeed
+ * @text 始终冲刺速度
+ * @type number
+ * @min 1
+ * @max 6
+ * @default 4
+ *
+ * @param GuardSpeed
+ * @text 举盾速度
+ * @type number
+ * @min 1
+ * @max 5
+ * @default 2.7
+ *
+ * @param DodgeSpeed
+ * @text 闪避速度
+ * @type number
+ * @min 4
+ * @max 7
+ * @default 6
+ *
  * @help
  * ============================================================================
  * 操作说明（支持方向键与 WASD）
  * ============================================================================
  *   移动       : 方向键 / W A S D（支持鼠标点击移动）
+ *   步速       : 步行约 25 帧过一格；始终冲刺或点地约 16 帧；举盾约 40 帧。Shift 翻滚仍是速度 6。
+ *              插件参数 WalkSpeed / RunSpeed / GuardSpeed / DodgeSpeed 可改。强制移动路线仍用路线自己的速度。
  *   挥剑/旋风  : 轻按 J/空格 挥剑（满血射剑气）；按住 J/空格 蓄力释放 360° 旋风斩！
  *   举盾/弹反  : 按住 L 举盾格挡（75%~88%减伤）；举盾瞬间触发【精准弹反】反弹弹幕并震晕敌人！
  *   战术闪避   : 按 Shift 朝移动方向翻滚冲刺（附带无敌帧与残影）
@@ -40,6 +70,20 @@
     var params = PluginManager.parameters('ZeldaActionRPG');
     var SWORD_COOLDOWN = Number(params['SwordCooldown'] || 16);
     var INVINCIBLE_FRAMES = Number(params['InvincibleFrames'] || 45);
+
+    function pluginNumber(value, fallback) {
+        var n = parseFloat(value);
+        return n > 0 ? n : fallback;
+    }
+
+    // MV speed 4 crosses a tile in 16 frames; speed 5 (Always Dash) does it in 8.
+    // Both land as a slide because each step is committed to a whole tile.
+    // Walk 3.4 is 25 frames. Run 4 is the old walk: 16 frames, still quicker than walking.
+    // Dodge stays 6 (4 frames per tile) so the roll remains a short burst.
+    var HERO_WALK_SPEED = pluginNumber(params['WalkSpeed'], 3.4);
+    var HERO_RUN_SPEED = pluginNumber(params['RunSpeed'], 4);
+    var HERO_GUARD_SPEED = pluginNumber(params['GuardSpeed'], 2.7);
+    var HERO_DODGE_SPEED = pluginNumber(params['DodgeSpeed'], 6);
     // Two physical keys may hold the same movement direction.
     var directionKeyPeer = {37:65,65:37,38:87,87:38,39:68,68:39,40:83,83:40};
     var movementDirections = {down:2, left:4, right:6, up:8};
@@ -1884,7 +1928,7 @@
         return Boolean(this.findInteractiveEventInFront());
     };
 
-    // Shift is the dodge button. The Always Dash option still chooses the ordinary pace.
+    // Shift dodges. Always Dash and map clicks select HERO_RUN_SPEED; otherwise the hero walks.
     Game_Player.prototype.isDashButtonPressed = function() {
         return ConfigManager.alwaysDash;
     };
@@ -2093,9 +2137,15 @@
 
     var _Game_Player_realMoveSpeed = Game_Player.prototype.realMoveSpeed;
     Game_Player.prototype.realMoveSpeed = function() {
-        if ($gameMap && $gameMap._arpgDashFrames > 0) return 6;
-        if ($gameMap && $gameMap._arpgGuarding) return 3.2;
-        return _Game_Player_realMoveSpeed.call(this);
+        // Cutscenes and vehicles keep the speed written on their route.
+        // Free movement uses a constant step so a buffered turn still lands on the
+        // same frame the stride ends, and corner sliding stays on the tile grid.
+        if (this.isMoveRouteForcing() || this.isInVehicle()) {
+            return _Game_Player_realMoveSpeed.call(this);
+        }
+        if ($gameMap && $gameMap._arpgDashFrames > 0) return HERO_DODGE_SPEED;
+        if ($gameMap && $gameMap._arpgGuarding) return HERO_GUARD_SPEED;
+        return this.isDashing() ? HERO_RUN_SPEED : HERO_WALK_SPEED;
     };
 
     var _Scene_Map_updateScene = Scene_Map.prototype.updateScene;
