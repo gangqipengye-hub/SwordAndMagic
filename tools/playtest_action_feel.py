@@ -242,6 +242,8 @@ def main():
         assert original["walkAfterBlur"] == [1, 1] and original["dodgeAfterBlur"] == [2, 1], original
     fixed = measure(args.game)
     assert fixed["stop"] == [1, 0], fixed
+    # Speed 4 finishes a tile in 16 frames. The retuned walk is deliberately slower.
+    assert 22 <= fixed["walkFrames"] <= 32, fixed
     assert fixed["corner"] == [1, 1], fixed
     assert fixed["dodge"] == 6 and not fixed["lockedAfterDodge"], fixed
     assert fixed["travel"][0] >= 2 and fixed["travel"][1] == 0, fixed

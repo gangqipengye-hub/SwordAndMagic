@@ -25,10 +25,14 @@ CHECK = r"""() => {
            [0,1,2,3].every(i=>p.canPass(x+i,y,6))){start=[x,y];break;}
     }
     if(!start) throw Error('No clear guild corridor');
+    function framesPerTile() {
+        return Math.ceil((1 - 1e-8) / p.distancePerFrame());
+    }
     function measure(mix){
         Input.clear();p.locate(start[0],start[1]);frame();
         down(39);frame();if(mix)down(68);frame();if(mix)up(68);
-        frame(30);const x=p.x-start[0];up(39);frame(20);return x;
+        const step = framesPerTile();
+        frame(step + 6);const x=p.x-start[0];up(39);frame(step);return x;
     }
     const mixed=measure(true), alone=measure(false);
     Input.clear();down(68);down(39);frame();

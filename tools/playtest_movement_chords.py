@@ -29,6 +29,11 @@ CHORD_TRIAL = r"""() => {
         key(code, false);
         frame();
     }
+    // One frame is already spent in the current tile. Waiting this many frames
+    // finishes it and starts the next, at whatever pace realMoveSpeed resolves to.
+    function framesPerTile() {
+        return Math.ceil((1 - 1e-8) / player.distancePerFrame());
+    }
     function empty(x, y) {
         return !map.eventsXy(x, y).length;
     }
@@ -62,10 +67,11 @@ CHORD_TRIAL = r"""() => {
         key(forward, true);
         frame();
         key(reverse, true);
-        frame(16);
+        const step = framesPerTile();
+        frame(step);
         result.reversals.push(position());
         key(reverse, false);
-        frame(16);
+        frame(step);
         result.reversals.push(position());
         key(forward, false);
     }
@@ -104,9 +110,10 @@ CHORD_TRIAL = r"""() => {
         if (!keepHeld) key(right, false);
         tap(down);
         if (cancel) tap(right);
-        frame(14);
+        const step = framesPerTile();
+        frame(Math.max(1, step - 2));
         key(right, false);
-        frame(30);
+        frame(step + 4);
         return position();
     }
     result.earlyTurn = earlyTurn(false, false);

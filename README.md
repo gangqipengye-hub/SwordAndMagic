@@ -10,6 +10,8 @@ v4.9.8 允许在翻滚中预按挥剑，角色落地转向后再出剑。剑技�
 
 v4.9.9 会在敌人的攻击结算前处理当帧的举盾和闪避。玩家同时按住两个方向，主方向撞上墙时，闪避可沿仍按住的可通行侧向发出。
 
+v4.9.10 放慢了平时移动。步行大约 25 帧过一格（原先约 16 帧）；「始终冲刺」或鼠标点地大约 16 帧（原先约 8 帧）；举盾大约 40 帧。翻滚仍是速度 6 的两格。转向会在当前这一步落脚时接上，闪避和挥剑的提前输入、墙角侧移都保持原样。步速在 `ZeldaActionRPG` 的 WalkSpeed、RunSpeed、GuardSpeed、DodgeSpeed 里改。
+
 ## 剧本
 
 - [那晚没有钟声](剧本-那晚没有钟声.md)
@@ -33,7 +35,7 @@ v4.9.9 会在敌人的攻击结算前处理当帧的举盾和闪避。玩家同�
 
 ## 验证
 
-故事逻辑测试可直接运行 `python tools/test_river_replies.py`。浏览器试玩测试需要 Python Playwright 和 Microsoft Edge。下列命令接受本地工程的 `game/` 或打包游戏的 `www/` 目录。
+故事逻辑测试可直接运行 `python tools/test_river_replies.py`。步速与落步节拍可直接运行 `python tools/test_hero_pace.py`，不需要完整工程。浏览器试玩测试需要 Python Playwright 和 Microsoft Edge。下列命令接受本地工程的 `game/` 或打包游戏的 `www/` 目录。
 
 ```text
 python tools/playtest_action_feel.py path-to-game-or-www
