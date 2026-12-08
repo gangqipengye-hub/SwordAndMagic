@@ -7,7 +7,7 @@
   "tools/playtest_sluice_chapter.py": "a57ef451dcf9518d933ee25bd85ae2d5ef04f6933671b29396776c394f41fbbe",
   "game/js/plugins/ArchiveSearchlights.js": "9069ba0d30585d70becd74d784117f217862bfafb2b299819c1df33d62ba6a9d",
   "game/js/plugins/SimpleQuestTracker.js": "a61f0117b824bedd4cf26a5eb5d1ced2a8e5398d4e03bbde2ed94ee5d9c87248",
-  "game/js/plugins/ZeldaActionRPG.js": "b577f69db01216c3abeb8dded369a01deadf75b88bff27148d80ac53b146f48a",
+  "game/js/plugins/ZeldaActionRPG.js": "764e90324e38f859c8179b3b8a75c0aa6798f8758ef26ea5d865a9ad63d8282f",
   "剧本-那晚没有钟声.md": "c2fbb3cf00b3e4c8263f11aacb91e43e65c551ffd7c069135869d13c10d5dba0",
   "剧本-王都回执.md": "778043b09bcdb9e18699ccdc8614bca4424da4a40cc801df21942bb2792970d4",
   "剧本-落闸人.md": "db8669ec080efb04d95247b89f3a1376fd83c6944bb5f3e32eed8dd463db6fd3",
@@ -31,10 +31,10 @@
   "tools/playtest_action_feel.py": "e2cd0f4b06fffa0ee8617a7637dc0306540ee34f8ee5913e079792500fd1fcec",
   "tools/playtest_action_save_migration.py": "4cab6f2ef3ed7cec283b6428cb0193b3997d69092bb245d7c20aaa8cd3052004",
   "tools/playtest_direction_aliases.py": "19a27ffec7cb2cd854ff67a290493381a5ebe05aae678b3e502aba119c019237",
-  "tools/playtest_movement_chords.py": "6a78200d136edbe89fba3e4678e3386e17d5f278a01f907c3361981dd78208ec",
+  "tools/playtest_movement_chords.py": "1b944bd80a3af6fb5eee3c29ad5b7b2f1f1a72b63b899cffbc579c9ec04efd52",
   "tools/playtest_dodge_buffer.py": "4177dfdbe7099d3072b2094f9fdddc41c789337a77c2053aff3ab3f9d65e32fe",
-  "tools/playtest_corner_walk.py": "97b9aa5367eb004a145a075a0c553fcf61db6dd59eae2d1a26dc3cba8864d41c",
+  "tools/playtest_corner_walk.py": "579e1fa8538da37d478bb4e25fff937da6cc6ed5b7139fde8fe94018beb08b27",
   "tools/playtest_dodge_transitions.py": "f8eb735b935d2e6d4565d5a6dbc25ef073b90aee0474717269994a2ebf971825",
-  "tools/playtest_combat_landing.py": "1c8547e4afb5ad5d397957ee93211ffd76324282177ebb7377529f4cc29bb400",
-  "tools/playtest_mine_boss.py": "5df7a37cce116486896740ef41185ccc70922bf761bab3c36344370d7681575b"
+  "tools/playtest_combat_landing.py": "3fb98e4474811bbba3303a6737df35432a231bc8157aad72e12bffbca9ecf3c4",
+  "tools/playtest_mine_boss.py": "d7fe8b97982197f316c1d43b78993821eed2ec7e4b42221ab296995287f4ec3a"
 }

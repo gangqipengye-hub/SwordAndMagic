@@ -29,6 +29,15 @@ CHORD_TRIAL = r"""() => {
         key(code, false);
         frame();
     }
+    function tileFrames() {
+        const step = player.distancePerFrame();
+        let remain = 1, frames = 0;
+        while (remain > 1e-8 && frames < 120) {
+            remain = Math.max(0, remain - step);
+            frames++;
+        }
+        return frames;
+    }
     function empty(x, y) {
         return !map.eventsXy(x, y).length;
     }
@@ -48,6 +57,7 @@ CHORD_TRIAL = r"""() => {
     const position = () => [player.x - x, player.y - y, player.direction()];
     const result = {};
     ConfigManager.alwaysDash = false;
+    const stepFrames = tileFrames();
     function reset() {
         Input.clear();
         frame(45);
@@ -62,10 +72,10 @@ CHORD_TRIAL = r"""() => {
         key(forward, true);
         frame();
         key(reverse, true);
-        frame(16);
+        frame(stepFrames);
         result.reversals.push(position());
         key(reverse, false);
-        frame(16);
+        frame(stepFrames);
         result.reversals.push(position());
         key(forward, false);
     }
