@@ -38,12 +38,21 @@ MINE_TRIAL = r"""() => {
     const hero = $gameParty.leader();
     Input.clear();
     ConfigManager.alwaysDash=false;
+    const stepFrames = (() => {
+        const step = p.distancePerFrame();
+        let remain = 1, frames = 0;
+        while (remain > 1e-8 && frames < 120) {
+            remain = Math.max(0, remain - step);
+            frames++;
+        }
+        return frames;
+    })();
     p.locate(x,y);
     p.setDirection(side);
     const blocked = !p.isMapPassable(x,y,turn);
     key(keyCodes[side],true); key(keyCodes[turn],true); frame();
     const slide=[p.x,p.y,p.direction()];
-    frame(16);
+    frame(stepFrames);
     key(keyCodes[side],false); key(keyCodes[turn],false);
     const exit=[p.x,p.y,p.direction()];
     frame(17);

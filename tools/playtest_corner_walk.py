@@ -71,6 +71,15 @@ FIELD_TRIAL = r"""() => {
     function blocked(fixture) {
         return [0, 0, fixture[2]];
     }
+    function tileFrames() {
+        const step = player.distancePerFrame();
+        let remain = 1, frames = 0;
+        while (remain > 1e-8 && frames < 120) {
+            remain = Math.max(0, remain - step);
+            frames++;
+        }
+        return frames;
+    }
     function stepResult(fixture, move, turn) {
         const [x, y] = fixture;
         let [nx, ny] = next(x, y, move);
@@ -79,10 +88,11 @@ FIELD_TRIAL = r"""() => {
     }
 
     ConfigManager.alwaysDash = false;
+    const stepFrames = tileFrames();
     const corner = find((x, y, turn, straight) =>
         !player.isMapPassable(x, y, turn) && open(x, y, straight) && open(...next(x, y, straight), turn));
     const slide = heldChange(corner, 1);
-    frame(16);
+    frame(stepFrames);
     const around = outcome(corner);
 
     reset(corner);

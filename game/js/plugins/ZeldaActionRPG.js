@@ -118,6 +118,24 @@
     var DASH_BUFFER_FRAMES = 6;
     var SWORD_BUFFER_FRAMES = 6;
     var DASH_TILES = 2;
+    // Speed 4 used to cross a tile in 16 frames. Other authored speeds keep the same ratio.
+    var HERO_WALK_FRAMES = 24;
+    var HERO_WALK_SLOWDOWN = Math.log(HERO_WALK_FRAMES / 16) / Math.LN2;
+    // Shield-walk stays this far below the slowed pace. Speed 4 used to guard at 3.2.
+    var HERO_GUARD_SLOWDOWN = 0.8;
+    var DASH_MOVE_SPEED = 6;
+    // Connected swings hold still long enough to read, without eating the sword buffer.
+    // poseAngle is the blade offset from facing, in radians, held for the whole hitstop.
+    // poseSpin is how far a spin has turned, as a fraction of its full arc.
+    var IMPACT_SLASH = { hitstop: 4, shakeFrames: 8, shakeMag: 4, lunge: 1.45, poseAngle: 0 };
+    var IMPACT_HEAVY = { hitstop: 6, shakeFrames: 10, shakeMag: 5, lunge: 1.7, poseAngle: 0.35 };
+    var IMPACT_SPIN = { hitstop: 7, shakeFrames: 11, shakeMag: 6, poseSpin: 0.25 };
+    var IMPACT_PROJECTILE = { hitstop: 3, shakeFrames: 5, shakeMag: 3 };
+    // sin((frames / 8) * PI) is 1 here, so the body holds the extended hit instead of the windup.
+    var LUNGE_CONTACT_FRAMES = 4;
+    var HIT_RECOIL_FRAMES = 7;
+    var HIT_RECOIL_PIXELS = 11;
+    var SWORD_HITSTUN = 8;
 
     // 键位映射：WASD 移动，J/空格挥剑与蓄力，K魔法，L举盾，Shift闪避，Q切法，H喝药，E对话，N雷达
     Input.keyMapper[87] = 'up';           // W
@@ -566,6 +584,7 @@
         if (!st || st.dead || $gameMap.isEventRunning()) return;
 
         if (st.hurtFlash > 0) st.hurtFlash--;
+        if (st.recoil > 0) st.recoil--;
         if (st.attackCd > 0) st.attackCd--;
         if (st.slowTimer > 0) st.slowTimer--;
         if (st.stunTimer > 0) {
@@ -819,9 +838,11 @@
         this._arpgDashSteps = 0;
         this._arpgInvincible = 0;
         this._arpgHitstop = 0;
+        this._arpgHitstopFrozen = false;
         this._arpgShakeFrames = 0;
         this._arpgShakeMag = 0;
         this._arpgLungeFrames = 0;
+        this._arpgLungeScale = 1;
         this._arpgLungeDir = 2;
         this._arpgChargeFrames = 0;
         this._arpgGuarding = false;
@@ -856,7 +877,10 @@
     var _Game_Map_update = Game_Map.prototype.update;
     Game_Map.prototype.update = function(sceneActive) {
         if (this._arpgShakeFrames > 0) this._arpgShakeFrames--;
-        if (this._arpgLungeFrames > 0) this._arpgLungeFrames--;
+        // The screen keeps shaking. The swing pose stays on the contact frame until the freeze ends.
+        if (this._arpgLungeFrames > 0 && !(sceneActive && !this.isEventRunning() && this._arpgHitstop > 0)) {
+            this._arpgLungeFrames--;
+        }
 
         if (sceneActive) {
             if (!this.isEventRunning() && this._arpgHitstop <= 0 && this._arpgDashCd > 0) this._arpgDashCd--;
@@ -864,6 +888,7 @@
             $gamePlayer.updateHeroDefenseInput();
         }
 
+        this._arpgHitstopFrozen = false;
         if (this.isEventRunning()) {
             this._arpgHitstop = 0;
             this._arpgChargeFrames = 0;
@@ -872,6 +897,8 @@
             this._arpgDashSteps = 0;
         } else if (sceneActive && this._arpgHitstop > 0) {
             this._arpgHitstop--;
+            // Keep this frame frozen after the counter reaches zero, so the player and the map stop together.
+            this._arpgHitstopFrozen = true;
             return;
         }
 
@@ -1283,6 +1310,55 @@
         this.spawnArpgSparks($gamePlayer._realX, $gamePlayer._realY, 8, ['#f4f7ff', '#ff3b5c'], 0.08);
     };
 
+    function slashLifeForAngle(maxLife, targetOffset) {
+        var best = Math.max(1, maxLife - 1);
+        var bestAbs = 99;
+        for (var life = 1; life < maxLife; life++) {
+            var progress = 1 - life / maxLife;
+            var eased = 1 - Math.pow(1 - progress, 2.1);
+            var offset = -1.35 + eased * 2.65;
+            var delta = Math.abs(offset - targetOffset);
+            if (delta < bestAbs) {
+                bestAbs = delta;
+                best = life;
+            }
+        }
+        return best;
+    }
+
+    Game_Map.prototype.applyArpgStrikeImpact = function(profile) {
+        if (!profile) return;
+        this._arpgHitstop = Math.max(this._arpgHitstop || 0, profile.hitstop || 0);
+        this._arpgShakeFrames = Math.max(this._arpgShakeFrames || 0, profile.shakeFrames || 0);
+        this._arpgShakeMag = Math.max(this._arpgShakeMag || 0, profile.shakeMag || 0);
+        if (profile.lunge) {
+            this._arpgLungeScale = Math.max(this._arpgLungeScale || 1, profile.lunge);
+            this._arpgLungeFrames = LUNGE_CONTACT_FRAMES;
+        }
+        var slashes = this._arpgSlashes;
+        var slash = slashes && slashes[slashes.length - 1];
+        // A swing spawned this frame is still on its first pose. Park it on the hit.
+        if (slash && slash.life === slash.maxLife) {
+            if (typeof profile.poseAngle === 'number') {
+                slash.life = slashLifeForAngle(slash.maxLife, profile.poseAngle);
+            } else if (typeof profile.poseSpin === 'number') {
+                slash.life = Math.max(1, Math.min(slash.maxLife - 1, Math.round(slash.maxLife * (1 - profile.poseSpin))));
+            }
+        }
+    };
+
+    Game_Map.prototype.applyArpgHitRecoil = function(ev, dx, dy) {
+        var st = ev && ev._arpg;
+        if (!st || st.dead) return;
+        var len = Math.hypot(dx, dy);
+        if (len < 0.05) return;
+        st.recoil = HIT_RECOIL_FRAMES;
+        st.recoilX = dx / len;
+        st.recoilY = dy / len;
+        // Boss patterns and the combo dummy keep their own timing. Other foes flinch.
+        if (!st.isBoss && !st.isDummy) st.stunTimer = Math.max(st.stunTimer || 0, SWORD_HITSTUN);
+    };
+
     Game_Map.prototype.performHeroSwordAttack = function() {
         if (this._arpgSwordCd > 0) return;
         var actor = getHeroActor();
@@ -1297,6 +1373,7 @@
         var comboMult = 1 + Math.min(0.24, (this._arpgCombo || 0) * 0.02);
 
         this._arpgLungeFrames = 8;
+        this._arpgLungeScale = 1;
         this._arpgLungeDir = dir;
 
         AudioManager.playSe({ name: 'Slash1', pan: 0, pitch: 112, volume: 85 });
@@ -1355,16 +1432,13 @@
                 this.registerArpgComboHit();
                 this.damageArpgEnemy(ev, dmg, rate > 1.05 ? 'weak' : (rate < 0.95 ? 'resist' : 'normal'), elemId);
                 this.knockbackArpgEnemy(ev, v.x, v.y);
-                this.spawnArpgSparks(ev._realX, ev._realY, 10, [vis.rim, vis.core, '#ffd700'], 0.12, baseAng, 1.3);
+                this.applyArpgHitRecoil(ev, v.x, v.y);
+                this.spawnArpgSparks(ev._realX, ev._realY, 16, [vis.rim, vis.core, '#ffd700'], 0.18, baseAng, 1.3);
                 hitCount++;
             }
         }
 
-        if (hitCount > 0) {
-            this._arpgHitstop = heavyHit ? 3 : 2;
-            this._arpgShakeFrames = 6;
-            this._arpgShakeMag = heavyHit ? 3 : 2;
-        }
+        if (hitCount > 0) this.applyArpgStrikeImpact(heavyHit ? IMPACT_HEAVY : IMPACT_SLASH);
 
         if (actor.hp >= actor.mhp) {
             AudioManager.playSe({ name: 'Wind4', pan: 0, pitch: 120, volume: 60 });
@@ -1439,14 +1513,11 @@
                 this.registerArpgComboHit();
                 this.damageArpgEnemy(ev, dmg, rate > 1.05 ? 'weak' : 'normal', elemId);
                 this.knockbackArpgEnemy(ev, dx, dy);
+                this.applyArpgHitRecoil(ev, dx, dy);
                 hitCount++;
             }
         }
-        if (hitCount > 0) {
-            this._arpgHitstop = 4;
-            this._arpgShakeFrames = 8;
-            this._arpgShakeMag = 4;
-        }
+        if (hitCount > 0) this.applyArpgStrikeImpact(IMPACT_SPIN);
     };
 
     Game_Map.prototype.performHeroMagic = function() {
@@ -1538,6 +1609,10 @@
         var dmg = 0;
 
         this.registerArpgComboHit();
+        if (proj.kind !== 'reflected') {
+            this.applyArpgStrikeImpact(IMPACT_PROJECTILE);
+            this.applyArpgHitRecoil(ev, proj.vx, proj.vy);
+        }
 
         if (proj.kind === 'reflected') {
             dmg = Math.max(25, Math.round((proj.power || 20) * 2.2));
@@ -1629,7 +1704,7 @@
             label = '灼烧 ' + dmg;
             color = '#ff7733';
         } else {
-            AudioManager.playSe({ name: 'Damage2', pan: 0, pitch: 100, volume: 80 });
+            AudioManager.playSe({ name: 'Damage2', pan: 0, pitch: 110, volume: 92 });
         }
         this.spawnArpgPopup(ev._realX, ev._realY - 0.85, label, color);
 
@@ -1949,12 +2024,14 @@
     function updateHeroSword() {
         var button = $gameTemp._arpgSwordChargeButton;
         if (button) {
-            if (Input.isPressed(button) && (button !== 'ok' || !$gamePlayer.hasInteractiveEventInFront())) {
+            var swingFrozen = $gameMap._arpgHitstop > 0 || $gameMap._arpgHitstopFrozen;
+            var holdingCharge = Input.isPressed(button) && (button !== 'ok' || !$gamePlayer.hasInteractiveEventInFront());
+            if (holdingCharge && !swingFrozen) {
                 $gameMap._arpgChargeFrames++;
                 if ($gameMap._arpgChargeFrames === 26) {
                     AudioManager.playSe({ name: 'Flash1', pan: 0, pitch: 130, volume: 75 });
                 }
-            } else {
+            } else if (!holdingCharge) {
                 if ($gameMap._arpgChargeFrames >= 26) $gameTemp._arpgQueuedSword = 'spin';
                 $gameMap._arpgChargeFrames = 0;
                 $gameTemp._arpgSwordChargeButton = null;
@@ -1962,7 +2039,7 @@
         }
 
         var attack = $gameTemp._arpgQueuedSword;
-        if (!attack || $gameMap._arpgDashFrames > 0 || $gameMap._arpgHitstop > 0) return;
+        if (!attack || $gameMap._arpgDashFrames > 0 || $gameMap._arpgHitstop > 0 || $gameMap._arpgHitstopFrozen) return;
         if (attack === 'slash' && $gameMap._arpgSwordCd > 0) return;
         $gameTemp._arpgQueuedSword = null;
         if (attack === 'spin') {
@@ -2093,9 +2170,20 @@
 
     var _Game_Player_realMoveSpeed = Game_Player.prototype.realMoveSpeed;
     Game_Player.prototype.realMoveSpeed = function() {
-        if ($gameMap && $gameMap._arpgDashFrames > 0) return 6;
-        if ($gameMap && $gameMap._arpgGuarding) return 3.2;
-        return _Game_Player_realMoveSpeed.call(this);
+        if (this.isInVehicle()) return _Game_Player_realMoveSpeed.call(this);
+        if ($gameMap && $gameMap._arpgDashFrames > 0) return DASH_MOVE_SPEED;
+        // Slow the authored pace. Always Dash still adds one speed step, so it stays twice as fast.
+        var slowed = this._moveSpeed - HERO_WALK_SLOWDOWN;
+        if ($gameMap && $gameMap._arpgGuarding) return slowed - HERO_GUARD_SLOWDOWN;
+        if (this.isDashing()) return slowed + 1;
+        return slowed;
+    };
+
+    var _Game_Player_update = Game_Player.prototype.update;
+    Game_Player.prototype.update = function(sceneActive) {
+        // Map update already skipped events. Hold the hero on the same frame so the hit actually stops.
+        if ($gameMap && $gameMap._arpgHitstopFrozen) return;
+        _Game_Player_update.call(this, sceneActive);
     };
 
     var _Scene_Map_updateScene = Scene_Map.prototype.updateScene;
@@ -2181,11 +2269,17 @@
             if ($gameMap && $gameMap._arpgLungeFrames > 0) {
                 var lt = Math.sin(($gameMap._arpgLungeFrames / 8) * Math.PI);
                 var lv = dirVec($gameMap._arpgLungeDir);
-                this.x += Math.round(lv.x * 6 * lt);
-                this.y += Math.round(lv.y * 5 * lt);
+                var lungeScale = $gameMap._arpgLungeScale || 1;
+                this.x += Math.round(lv.x * 8 * lungeScale * lt);
+                this.y += Math.round(lv.y * 6 * lungeScale * lt);
             }
         } else if (this._character instanceof Game_Event && this._character._arpg) {
             var st = this._character._arpg;
+            if (st.recoil > 0) {
+                var kick = st.recoil / HIT_RECOIL_FRAMES;
+                this.x += Math.round((st.recoilX || 0) * HIT_RECOIL_PIXELS * kick);
+                this.y += Math.round((st.recoilY || 0) * HIT_RECOIL_PIXELS * 0.75 * kick);
+            }
             if (st.hurtFlash > 0) {
                 this.setBlendColor([255, 255, 255, 210]);
             } else if (st.stunTimer > 0) {
