@@ -10,6 +10,8 @@
     var LOADED = 94, ARRIVED = 95, LINKED = 96, LINK_COUNT = 20;
     var LOAD_REGION = 81, ARRIVAL_REGION = 82;
     var SPACING = 2;
+    var PORT_BITS = 4;
+    var PORT_MASK = (1 << PORT_BITS) - 1;
     var PORTS = [
         { x: 0, y: -1, bit: 1, back: 4 },
         { x: 1, y: 0, bit: 2, back: 8 },
@@ -66,8 +68,8 @@
         }).map(function (event) {
             var tags = meta(event);
             var settings = String(tags.DikeWire).split(',').map(Number);
-            var turn = settings[1] ? $gameVariables.value(settings[1]) & 3 : 0;
-            var ports = (settings[0] << turn | settings[0] >> (4 - turn)) & 15;
+            var turn = settings[1] ? $gameVariables.value(settings[1]) & (PORT_BITS - 1) : 0;
+            var ports = (settings[0] << turn | settings[0] >> (PORT_BITS - turn)) & PORT_MASK;
             return { x: event.x, y: event.y, ports: ports, links: 0, powered: Boolean(tags.DikeSource),
                 station: Boolean(tags.DikeStation) };
         });

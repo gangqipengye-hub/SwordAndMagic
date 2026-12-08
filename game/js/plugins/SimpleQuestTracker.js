@@ -82,6 +82,66 @@
     var GUILD_SWITCH_ID = Number(params['GuildSwitchId'] || 1);
     var MENU_COMMAND_NAME = String(params['MenuCommandName'] || '委托板');
     var WATERWORKS_QUEST_ID = 11;
+    // Switch and variable ids shared with the chapter plugins. Values are unchanged.
+    var DECISION = 11;
+    var PUBLIC_ROUTE = 1;
+    var HEARING_STEP = 13;
+    var LINK_COUNT = 20;
+    var HELD_TYPE = 21;
+    var FIRST_SLOT = 22;
+    var SLOT_COUNT = 4;
+    var PLATE_TIMES = ['', '21:12', '21:24', '21:27', '21:30'];
+    var WORK_POS = 26;
+    var WORK_IN_SIDING = 2;
+    var CASE_CLOSED = 78;
+    var SLUICE_DOOR = 73;
+    var SLUICE_CLUES = [74, 75, 76];
+    var TESTIMONY = 77;
+    var PUBLIC_HALL = 12;
+    var SERVICE_CHANNEL = 13;
+    var HEARING_STARTED = 80;
+    var HALL_GUARDS = [81, 82];
+    var SERVICE_BOLT = 83;
+    var ROUTE_DONE = 79;
+    var SPIKES_OFF = 84;
+    var SLUICE_DONE = 86;
+    var SLUICE_EXHIBITS = [87, 88, 89];
+    var ROSTER_READ = 90;
+    var HELD_COPY = 91;
+    var DIKE_DONE = 93;
+    var CART_LOADED = 94;
+    var CART_ARRIVED = 95;
+    var RELAY_LINKED = 96;
+    var DIKE_LOGS = [97, 98, 99];
+    var WARD_MAP = 18;
+    var LEDGER_DONE = 101;
+    var PROOF_PRINTED = 102;
+    var LANTERN_TAKEN = 103;
+    var RUBBINGS = [104, 105, 106];
+    var ORDER_READ = 107;
+    var DUTY_MAP = 21;
+    var BRIDGE_DONE = 109;
+    var OLD_GATE_REFUSED = 111;
+    var BRIDGE_CARD = 112;
+    var TRIAL_DONE = 113;
+    var SURVEY_NOTES = [114, 115, 116];
+    var TUBE_FOUND = 117;
+    var RULE_READ = 118;
+    var OFFICE_MAP = 24;
+
+    function countSwitches(ids) {
+        var total = 0;
+        for (var i = 0; i < ids.length; i++) total += Number($gameSwitches.value(ids[i]));
+        return total;
+    }
+
+    function filledSlots() {
+        var total = 0;
+        for (var id = FIRST_SLOT; id < FIRST_SLOT + SLOT_COUNT; id++) {
+            if ($gameVariables.value(id) > 0) total++;
+        }
+        return total;
+    }
 
     function getMaxCount(varId, itemId) {
         var v = $gameVariables ? $gameVariables.value(varId) : 0;
@@ -232,20 +292,20 @@
             description: '从落日风车古道进入王都水门。引水所的结案决定走正门公验还是检修支渠。进入机关回廊后，启动金星和蓝月石板，前往星象中枢。',
             getProgressInfo: function() {
                 var mapId = $gameMap ? $gameMap.mapId() : 0;
-                var result = $gameVariables.value(11);
-                if (mapId === 12) {
-                    var cleared = Number($gameSwitches.value(81)) + Number($gameSwitches.value(82));
-                    return { text: cleared === 2 ? '经公验铜门进入回廊' :
-                        $gameSwitches.value(80) ? '击退守档卫兵 (' + cleared + '/2)' : '到正门公验台递交回执', ready: false };
+                var result = $gameVariables.value(DECISION);
+                if (mapId === PUBLIC_HALL) {
+                    var cleared = countSwitches(HALL_GUARDS);
+                    return { text: cleared === HALL_GUARDS.length ? '经公验铜门进入回廊' :
+                        $gameSwitches.value(HEARING_STARTED) ? '击退守档卫兵 (' + cleared + '/2)' : '到正门公验台递交回执', ready: false };
                 }
-                if (mapId === 13) {
-                    return { text: $gameSwitches.value(83) ? '改向过东桥，查检修盖板' :
+                if (mapId === SERVICE_CHANNEL) {
+                    return { text: $gameSwitches.value(SERVICE_BOLT) ? '改向过东桥，查检修盖板' :
                         '改向过西桥，打开检修插销', ready: false };
                 }
-                if (mapId === 7 && $gameSwitches.value(78) && !$gameSwitches.value(79)) {
-                    return { text: result === 1 ? '去古道西门参加公验' : '去古道西门找检修支渠', ready: false };
+                if (mapId === 7 && $gameSwitches.value(CASE_CLOSED) && !$gameSwitches.value(ROUTE_DONE)) {
+                    return { text: result === PUBLIC_ROUTE ? '去古道西门参加公验' : '去古道西门找检修支渠', ready: false };
                 }
-                if (mapId === 8 && $gameSwitches.value(79) && result === 1 && !$gameSwitches.value(84)) {
+                if (mapId === 8 && $gameSwitches.value(ROUTE_DONE) && result === PUBLIC_ROUTE && !$gameSwitches.value(SPIKES_OFF)) {
                     return { text: '可拉动公验检修柄停用地刺', ready: false };
                 }
                 var doorA = ($gameSwitches && $gameSwitches.value(46) && $gameSwitches.value(47)) ? 1 : 0;
@@ -298,23 +358,22 @@
             title: '那晚没有钟声',
             giver: '档案员米拉',
             acceptSwitch: 71,
-            completeSwitch: 78,
+            completeSwitch: CASE_CLOSED,
             reward: '80 G / 初级治疗药 ×1',
             description: '循公会左侧的铁梯进入旧引水所。查清洪水当夜的第三名值班员，再把证词带回米拉身边。',
             getProgressInfo: function() {
-                if ($gameSwitches.value(78)) {
+                if ($gameSwitches.value(CASE_CLOSED)) {
                     return { text: '已更正旧引水所事故记录', ready: true };
                 }
-                if ($gameSwitches.value(77)) {
+                if ($gameSwitches.value(TESTIMONY)) {
                     return { text: '带着证词回公会找米拉', ready: true };
                 }
-                if (!$gameSwitches.value(73)) {
+                if (!$gameSwitches.value(SLUICE_DOOR)) {
                     return { text: '到旧引水所打开检修门', ready: false };
                 }
-                var clues = Number($gameSwitches.value(74)) + Number($gameSwitches.value(75)) +
-                    Number($gameSwitches.value(76));
+                var clues = countSwitches(SLUICE_CLUES);
                 return {
-                    text: clues === 3 ? '三处线索已齐，询问露珂' : '记录现场线索 (' + clues + '/3)',
+                    text: clues === SLUICE_CLUES.length ? '三处线索已齐，询问露珂' : '记录现场线索 (' + clues + '/3)',
                     ready: false
                 };
             }
@@ -324,21 +383,20 @@
             title: '第三章 · 落闸人',
             giver: '档案员米拉',
             acceptSwitch: 85,
-            completeSwitch: 86,
+            completeSwitch: SLUICE_DONE,
             reward: '落闸令调查结案',
             description: '查清谁签发了提前落闸令。公开署名可进覆核庭质证，封存署名可进转运库核对底联。',
             getProgressInfo: function() {
-                if ($gameSwitches.value(86)) {
+                if ($gameSwitches.value(SLUICE_DONE)) {
                     return { text: '落闸案已归档', ready: true };
                 }
-                if ($gameVariables.value(11) === 1) {
-                    var found = Number($gameSwitches.value(87)) + Number($gameSwitches.value(88)) +
-                        Number($gameSwitches.value(89));
-                    return { text: found < 3 ? '核对三件证物 (' + found + '/3)' :
-                        '覆核庭入卷 (' + $gameVariables.value(13) + '/3)', ready: false };
+                if ($gameVariables.value(DECISION) === PUBLIC_ROUTE) {
+                    var found = countSwitches(SLUICE_EXHIBITS);
+                    return { text: found < SLUICE_EXHIBITS.length ? '核对三件证物 (' + found + '/3)' :
+                        '覆核庭入卷 (' + $gameVariables.value(HEARING_STEP) + '/3)', ready: false };
                 }
-                var next = $gameSwitches.value(91) ? '绕开巡灯，抄件送回南侧' :
-                    $gameSwitches.value(90) ? '穿过巡灯，去北室取底联' : '从西口查夜班交接簿';
+                var next = $gameSwitches.value(HELD_COPY) ? '绕开巡灯，抄件送回南侧' :
+                    $gameSwitches.value(ROSTER_READ) ? '穿过巡灯，去北室取底联' : '从西口查夜班交接簿';
                 return { text: next, ready: false };
             }
         },
@@ -347,23 +405,22 @@
             title: '第四章 · 那晚的三副担架',
             giver: '档案员米拉',
             acceptSwitch: 92,
-            completeSwitch: 93,
+            completeSwitch: DIKE_DONE,
             reward: '北堤撤离记录',
             description: '查阅北堤接运坡或三站联络亭的记录，找到那晚的三副担架，向医师秦禾核对经过。',
             getProgressInfo: function() {
-                if ($gameSwitches.value(93)) return { text: '北堤医棚已归档', ready: true };
-                if ($gameMap.mapId() === 18) return { text: '向医师秦禾核对当夜记录', ready: true };
-                if ($gameVariables.value(11) === 1) {
-                    var task = $gameSwitches.value(95) ? '去高台门找医师秦禾' :
-                        $gameSwitches.value(94) ? '推着担架上高台格' : '把空担架推到中转格';
+                if ($gameSwitches.value(DIKE_DONE)) return { text: '北堤医棚已归档', ready: true };
+                if ($gameMap.mapId() === WARD_MAP) return { text: '向医师秦禾核对当夜记录', ready: true };
+                if ($gameVariables.value(DECISION) === PUBLIC_ROUTE) {
+                    var task = $gameSwitches.value(CART_ARRIVED) ? '去高台门找医师秦禾' :
+                        $gameSwitches.value(CART_LOADED) ? '推着担架上高台格' : '把空担架推到中转格';
                     return { text: task, ready: false };
                 }
-                if (!$gameSwitches.value(96)) {
-                    return { text: '转片接通三站 (' + $gameVariables.value(20) + '/3)', ready: false };
+                if (!$gameSwitches.value(RELAY_LINKED)) {
+                    return { text: '转片接通三站 (' + $gameVariables.value(LINK_COUNT) + '/3)', ready: false };
                 }
-                var logs = Number($gameSwitches.value(97)) + Number($gameSwitches.value(98)) +
-                    Number($gameSwitches.value(99));
-                return { text: logs === 3 ? '经维护门去找秦禾' : '收下三站原记 (' + logs + '/3)', ready: false };
+                var logs = countSwitches(DIKE_LOGS);
+                return { text: logs === DIKE_LOGS.length ? '经维护门去找秦禾' : '收下三站原记 (' + logs + '/3)', ready: false };
             }
         },
         {
@@ -371,27 +428,26 @@
             title: '第五章 · 夜签空栏',
             giver: '北堤医棚',
             acceptSwitch: 100,
-            completeSwitch: 101,
+            completeSwitch: LEDGER_DONE,
             reward: '夜签补写核验',
             description: '追查高台药车的放行记录，向岑望核对「人员已清」的笔迹和用途。',
             getProgressInfo: function() {
-                if ($gameSwitches.value(101)) return { text: '夜签补写已归档', ready: true };
-                if ($gameMap.mapId() === 21) {
-                    var readOrder = $gameSwitches.value(107);
+                if ($gameSwitches.value(LEDGER_DONE)) return { text: '夜签补写已归档', ready: true };
+                if ($gameMap.mapId() === DUTY_MAP) {
+                    var readOrder = $gameSwitches.value(ORDER_READ);
                     return { text: readOrder ? '向岑望核对补写经过' : '查右桌的高台补药签', ready: readOrder };
                 }
-                if ($gameVariables.value(11) === 1) {
-                    if ($gameSwitches.value(102)) return { text: '带校样从北门进值房', ready: false };
-                    var filled = [22, 23, 24, 25].filter(function(id) { return $gameVariables.value(id) > 0; }).length;
-                    var time = ['', '21:12', '21:24', '21:27', '21:30'][$gameVariables.value(21)];
+                if ($gameVariables.value(DECISION) === PUBLIC_ROUTE) {
+                    if ($gameSwitches.value(PROOF_PRINTED)) return { text: '带校样从北门进值房', ready: false };
+                    var filled = filledSlots();
+                    var time = PLATE_TIMES[$gameVariables.value(HELD_TYPE)];
                     var proof = time ? '手持 ' + time + ' · ' + filled + '/4' :
-                        filled === 4 ? '用手摇校印机试印' : '排四块字模 (' + filled + '/4)';
+                        filled === SLOT_COUNT ? '用手摇校印机试印' : '排四块字模 (' + filled + '/4)';
                     return { text: proof, ready: false };
                 }
-                if (!$gameSwitches.value(103)) return { text: '到值房副库领取侧照灯', ready: false };
-                var traces = Number($gameSwitches.value(104)) + Number($gameSwitches.value(105)) +
-                    Number($gameSwitches.value(106));
-                return { text: traces === 3 ? '从侧门去值房问岑望' : '侧照拓印 (' + traces + '/3)', ready: false };
+                if (!$gameSwitches.value(LANTERN_TAKEN)) return { text: '到值房副库领取侧照灯', ready: false };
+                var traces = countSwitches(RUBBINGS);
+                return { text: traces === RUBBINGS.length ? '从侧门去值房问岑望' : '侧照拓印 (' + traces + '/3)', ready: false };
             }
         },
         {
@@ -399,25 +455,24 @@
             title: '第六章 · 桥上有车',
             giver: '北堤夜班值房',
             acceptSwitch: 108,
-            completeSwitch: 109,
+            completeSwitch: BRIDGE_DONE,
             reward: '北汛桥通行记录',
             description: '循第二趟药车的放行单追查单桥临规，向沈栖核对临规和续签的来历。',
             getProgressInfo: function() {
-                if ($gameSwitches.value(109)) return { text: '单桥临规已归档', ready: true };
-                if ($gameMap.mapId() === 24) {
-                    var readRule = $gameSwitches.value(118);
+                if ($gameSwitches.value(BRIDGE_DONE)) return { text: '单桥临规已归档', ready: true };
+                if ($gameMap.mapId() === OFFICE_MAP) {
+                    var readRule = $gameSwitches.value(RULE_READ);
                     return { text: readRule ? '向沈栖核对旧规' : '去右桌读夜规续签单', ready: readRule };
                 }
-                if ($gameVariables.value(11) === 1) {
-                    if ($gameSwitches.value(113)) return { text: '带试行记录进值房', ready: false };
-                    if ($gameVariables.value(26) !== 2) return { text: '调检修车进北侧避让湾', ready: false };
-                    if (!$gameSwitches.value(111)) return { text: '试旧闸，留下拒放记录', ready: false };
-                    return { text: $gameSwitches.value(112) ? '用桥牌放行药车' : '在凭据夹换用桥牌', ready: false };
+                if ($gameVariables.value(DECISION) === PUBLIC_ROUTE) {
+                    if ($gameSwitches.value(TRIAL_DONE)) return { text: '带试行记录进值房', ready: false };
+                    if ($gameVariables.value(WORK_POS) !== WORK_IN_SIDING) return { text: '调检修车进北侧避让湾', ready: false };
+                    if (!$gameSwitches.value(OLD_GATE_REFUSED)) return { text: '试旧闸，留下拒放记录', ready: false };
+                    return { text: $gameSwitches.value(BRIDGE_CARD) ? '用桥牌放行药车' : '在凭据夹换用桥牌', ready: false };
                 }
-                if ($gameSwitches.value(117)) return { text: '带临规原稿进值房', ready: false };
-                var notes = Number($gameSwitches.value(114)) + Number($gameSwitches.value(115)) +
-                    Number($gameSwitches.value(116));
-                return { text: notes === 3 ? '对照三份测记勘验桥砖' : '核对三站测记 (' + notes + '/3)', ready: false };
+                if ($gameSwitches.value(TUBE_FOUND)) return { text: '带临规原稿进值房', ready: false };
+                var notes = countSwitches(SURVEY_NOTES);
+                return { text: notes === SURVEY_NOTES.length ? '对照三份测记勘验桥砖' : '核对三站测记 (' + notes + '/3)', ready: false };
             }
         }
     ];
