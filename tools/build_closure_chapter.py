@@ -177,8 +177,7 @@ def records_floor(template):
     safe_exit(records, bgs=True)
     event(records, "保管员何弦", 5, 11,
           page(talk(KEEPER, "三站都签了，我才打开这三只柜。",
-                    "取灯，从蓝石那一侧退两格，朝折痕照。",
-                    "纸面有亮圈就按 E。纸留在柜上，带走拓印。"),
+                    "灯从蓝石那一侧照。纸留在柜上，你带走拓印。"),
                sprite=KEEPER[1], index=KEEPER[2], fixed=False))
     event(records, "侧照灯", 7, 11,
           page([switch(LANTERN), se("Switch1"), *text("提起侧照灯。光沿面向照过去，书架会挡光。")],
