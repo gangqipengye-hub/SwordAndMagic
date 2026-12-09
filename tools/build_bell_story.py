@@ -208,7 +208,7 @@ def waterworks(template):
         map_, "压力表", 9, 10,
         page(text("表针顶在红刻线。进水管还在抖。"), sprite="!Switch1", index=4),
         page(text("表针回到了黄刻线。西侧泄压口正在排气。"), sprite="!Switch1", index=5, on=BLED),
-        page(text("表针停在绿刻线。内闸可以通过。"), sprite="!Switch1", index=6, on=OPENED),
+        page(text("表针停在绿刻线。检修门升起，可以通过。"), sprite="!Switch1", index=6, on=OPENED),
     )
     event(
         map_, "西阀·泄压", 4, 10,

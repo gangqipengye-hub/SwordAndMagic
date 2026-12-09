@@ -36,11 +36,11 @@ def guild_case(map_):
         ], talk(MIRA, *blocked))
 
     event(
-        map_, "北堤医棚案卷", 7, 10,
+        map_, "北堤案卷", 7, 10,
         page(priority=0, through=True),
         page(entry(
             PUBLIC, RAMP, "持勘误附页去接运坡",
-            ("医棚收到的公报还把接令写成清场。", "先去我左边的旧案卷处理新到的回执。"),
+            ("医棚收到的公报还把接令和上岸压成一个时刻。", "先去我左边的旧案卷处理新到的回执。"),
             ("改过的公报到了北堤。余舟愿意开接运坡。", "医棚有三张空床，转运簿却只有三箱药。", "拿这张附页去，看看当晚走的是哪条路。"),
         ), sprite="!Chest", index=2, on=SLUICE_CLOSED, outcome=PUBLIC),
         page(entry(
