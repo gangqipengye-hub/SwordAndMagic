@@ -139,6 +139,13 @@
     var IMPACT_HEAVY = { hitstop: 6, shakeFrames: 10, shakeMag: 5, lunge: 1.7, poseAngle: 0.35 };
     var IMPACT_SPIN = { hitstop: 7, shakeFrames: 11, shakeMag: 6, poseSpin: 0.25 };
     var IMPACT_PROJECTILE = { hitstop: 3, shakeFrames: 5, shakeMag: 3 };
+    var IMPACT_BLOCK = { hitstop: 2, shakeFrames: 5, shakeMag: 2 };
+    var IMPACT_PARRY = { hitstop: 5, shakeFrames: 9, shakeMag: 5 };
+    var IMPACT_HERO_HURT = { hitstop: 3, shakeFrames: 8, shakeMag: 4 };
+    var SHIELD_KICK_FRAMES = 5;
+    var SHIELD_KICK_PIXELS = 7;
+    var HERO_HURT_RECOIL_FRAMES = 6;
+    var HERO_HURT_RECOIL_PIXELS = 10;
     // sin((frames / 8) * PI) is 1 here, so the body holds the extended hit instead of the windup.
     var LUNGE_CONTACT_FRAMES = 4;
     var HIT_RECOIL_FRAMES = 7;
@@ -864,6 +871,12 @@
         this._arpgLungeScale = 1;
         this._arpgLungeDir = 2;
         this._arpgStrikeRecover = 0;
+        this._arpgShieldKick = 0;
+        this._arpgShieldKickX = 0;
+        this._arpgShieldKickY = 0;
+        this._arpgHeroRecoil = 0;
+        this._arpgHeroRecoilX = 0;
+        this._arpgHeroRecoilY = 0;
         this._arpgChargeFrames = 0;
         this._arpgGuarding = false;
         this._arpgGuardFrames = 0;
@@ -902,6 +915,8 @@
         if (!strikeHeld) {
             if (this._arpgLungeFrames > 0) this._arpgLungeFrames--;
             if (this._arpgStrikeRecover > 0) this._arpgStrikeRecover--;
+            if (this._arpgShieldKick > 0) this._arpgShieldKick--;
+            if (this._arpgHeroRecoil > 0) this._arpgHeroRecoil--;
         }
 
         if (sceneActive) {
@@ -974,6 +989,8 @@
                                 var sSh = getEquippedShieldInfo(sActor);
                                 sDmg = Math.max(2, Math.round(sDmg * (1 - sSh.blockRate * 0.7)));
                                 AudioManager.playSe({ name: 'Parry', pan: 0, pitch: 90, volume: 75 });
+                                this.applyArpgStrikeImpact(IMPACT_BLOCK);
+                                this.applyHeroShieldKick(sev._realX - $gamePlayer._realX, sev._realY - $gamePlayer._realY);
                                 sBlocked = true;
                             }
                             this.applyHeroDamage(sDmg, sev, sBlocked);
@@ -1410,6 +1427,38 @@
                 slash.life = Math.max(1, Math.min(slash.maxLife - 1, Math.round(slash.maxLife * (1 - profile.poseSpin))));
             }
         }
+    };
+
+    function normalizeHeroImpulse(dx, dy) {
+        var len = Math.hypot(dx || 0, dy || 0);
+        if (len < 1e-6) {
+            var v = dirVec($gamePlayer.direction());
+            return { x: -v.x, y: -v.y };
+        }
+        return { x: dx / len, y: dy / len };
+    }
+
+    function heroShieldKickOffset() {
+        if (!$gameMap || !($gameMap._arpgShieldKick > 0)) return { x: 0, y: 0 };
+        var mag = SHIELD_KICK_PIXELS * ($gameMap._arpgShieldKick / SHIELD_KICK_FRAMES);
+        return {
+            x: Math.round(($gameMap._arpgShieldKickX || 0) * mag),
+            y: Math.round(($gameMap._arpgShieldKickY || 0) * mag * 0.75)
+        };
+    }
+
+    Game_Map.prototype.applyHeroShieldKick = function(dx, dy) {
+        var n = normalizeHeroImpulse(dx, dy);
+        this._arpgShieldKick = SHIELD_KICK_FRAMES;
+        this._arpgShieldKickX = n.x;
+        this._arpgShieldKickY = n.y;
+    };
+
+    Game_Map.prototype.applyHeroHurtRecoil = function(dx, dy) {
+        var n = normalizeHeroImpulse(dx, dy);
+        this._arpgHeroRecoil = HERO_HURT_RECOIL_FRAMES;
+        this._arpgHeroRecoilX = n.x;
+        this._arpgHeroRecoilY = n.y;
     };
 
     Game_Map.prototype.applyArpgHitRecoil = function(ev, dx, dy) {
@@ -1972,10 +2021,22 @@
         if (this.isHeroBlockingSource(proj.x, proj.y)) {
             var sh = getEquippedShieldInfo(actor);
             var isParry = this._arpgGuardFrames <= 12;
+            var kx = proj.x - $gamePlayer._realX;
+            var ky = proj.y - $gamePlayer._realY;
+            if (Math.hypot(kx, ky) < 0.05) {
+                kx = -proj.vx;
+                ky = -proj.vy;
+            }
+            if (Math.hypot(kx, ky) < 0.05) {
+                var fv = dirVec($gamePlayer.direction());
+                kx = fv.x;
+                ky = fv.y;
+            }
             if (isParry || sh.mirror) {
                 AudioManager.playSe({ name: 'Parry', pan: 0, pitch: 125, volume: 95 });
                 this._arpgInvincible = 14;
-                this._arpgHitstop = 3;
+                this.applyArpgStrikeImpact(IMPACT_PARRY);
+                this.applyHeroShieldKick(kx, ky);
                 this.spawnShockwaveRing($gamePlayer._realX, $gamePlayer._realY, 1.0, '#66eeff');
                 this.spawnArpgSparks(proj.x, proj.y, 12, ['#ffd700', '#66eeff', '#ffffff'], 0.12);
                 this.spawnArpgPopup($gamePlayer._realX, $gamePlayer._realY - 0.9, isParry ? '精准弹反!' : '镜盾反射!', '#66eeff');
@@ -1988,6 +2049,8 @@
                 return true;
             }
             AudioManager.playSe({ name: 'Parry', pan: 0, pitch: 90, volume: 80 });
+            this.applyArpgStrikeImpact(IMPACT_BLOCK);
+            this.applyHeroShieldKick(kx, ky);
             var rawDmg = Math.max(5, Math.round(proj.power * 1.5 - actor.mdf * 0.8));
             var blocked = Math.max(1, Math.round(rawDmg * (1 - sh.blockRate)));
             this.applyHeroDamage(blocked, null, true);
@@ -2008,18 +2071,24 @@
         if (this.isHeroBlockingSource(ev._realX, ev._realY)) {
             var sh = getEquippedShieldInfo(actor);
             var isParry = this._arpgGuardFrames <= 12;
+            var kx = ev._realX - $gamePlayer._realX;
+            var ky = ev._realY - $gamePlayer._realY;
             if (isParry) {
                 AudioManager.playSe({ name: 'Parry', pan: 0, pitch: 125, volume: 95 });
                 this._arpgInvincible = 16;
-                this._arpgHitstop = 3;
+                this.applyArpgStrikeImpact(IMPACT_PARRY);
+                this.applyHeroShieldKick(kx, ky);
+                this.applyArpgHitRecoil(ev, kx, ky);
                 ev._arpg.stunTimer = 50;
-                this.knockbackArpgEnemy(ev, ev._realX - $gamePlayer._realX, ev._realY - $gamePlayer._realY);
+                this.knockbackArpgEnemy(ev, kx, ky);
                 this.spawnShockwaveRing($gamePlayer._realX, $gamePlayer._realY, 1.1, '#ffd700');
                 this.spawnArpgSparks(ev._realX, ev._realY, 12, ['#ffd700', '#ffffff'], 0.12);
                 this.spawnArpgPopup($gamePlayer._realX, $gamePlayer._realY - 0.9, '精准盾反!', '#ffd700');
                 return;
             }
             AudioManager.playSe({ name: 'Parry', pan: 0, pitch: 90, volume: 80 });
+            this.applyArpgStrikeImpact(IMPACT_BLOCK);
+            this.applyHeroShieldKick(kx, ky);
             dmg = Math.max(1, Math.round(dmg * (1 - sh.blockRate)));
             this.applyHeroDamage(dmg, ev, true);
             return;
@@ -2036,6 +2105,8 @@
             var sh = getEquippedShieldInfo(actor);
             dmg = Math.max(2, Math.round(dmg * (1 - sh.blockRate * 0.85)));
             AudioManager.playSe({ name: 'Parry', pan: 0, pitch: 85, volume: 85 });
+            this.applyArpgStrikeImpact(IMPACT_BLOCK);
+            this.applyHeroShieldKick(ev._realX - $gamePlayer._realX, ev._realY - $gamePlayer._realY);
             this.applyHeroDamage(dmg, ev, true);
             return;
         }
@@ -2050,8 +2121,12 @@
         if (!wasBlocked) {
             AudioManager.playSe({ name: 'Damage4', pan: 0, pitch: 100, volume: 85 });
             $gameScreen.startFlash([255, 60, 60, 110], 14);
-            this._arpgShakeFrames = 8;
-            this._arpgShakeMag = 3;
+            this.applyArpgStrikeImpact(IMPACT_HERO_HURT);
+            if (sourceEv) {
+                this.applyHeroHurtRecoil($gamePlayer._realX - sourceEv._realX, $gamePlayer._realY - sourceEv._realY);
+            } else {
+                this.applyHeroHurtRecoil(0, 0);
+            }
             this.spawnArpgSparks($gamePlayer._realX, $gamePlayer._realY, 8, ['#ff3355', '#ffffff'], 0.09);
             this.spawnArpgPopup($gamePlayer._realX, $gamePlayer._realY - 0.9, '-' + dmg, '#ff5555');
         } else {
@@ -2382,7 +2457,7 @@
         if (!Input.isPressed('arpgGuard') || $gameMap._arpgDashFrames > 0) {
             $gameMap.releaseHeroGuard();
         } else if (!$gameMap._arpgGuarding) {
-            if (!this.isMoving() && direction) this.setDirection(walkAlongWall(this, direction));
+            if (direction) this.setDirection(direction);
             $gameMap.raiseHeroGuard();
         }
     };
@@ -2513,7 +2588,11 @@
             if (holdingGuard && $gameMap._arpgDashFrames <= 0 &&
                     $gamePlayer.canMove() && !$gamePlayer.isInVehicle() && !$gamePlayer.isTransferring()) {
                 // A held shield can come back up on the frame the roll settles.
-                if (!$gameMap._arpgGuarding) $gameMap.raiseHeroGuard();
+                if (!$gameMap._arpgGuarding) {
+                    var guardDir = $gamePlayer.getInputDirection();
+                    if (guardDir) $gamePlayer.setDirection(guardDir);
+                    $gameMap.raiseHeroGuard();
+                }
                 $gameMap._arpgGuardFrames++;
             } else if ($gameMap._arpgGuarding) {
                 $gameMap.releaseHeroGuard();
@@ -2598,6 +2677,16 @@
                 var yShare = LUNGE_REACH_Y / LUNGE_REACH_X;
                 this.x += Math.round(lv.x * along);
                 this.y += Math.round(lv.y * along * yShare);
+            }
+            if ($gameMap && $gameMap._arpgShieldKick > 0) {
+                var shieldOff = heroShieldKickOffset();
+                this.x += shieldOff.x;
+                this.y += shieldOff.y;
+            }
+            if ($gameMap && $gameMap._arpgHeroRecoil > 0) {
+                var recoilMag = HERO_HURT_RECOIL_PIXELS * ($gameMap._arpgHeroRecoil / HERO_HURT_RECOIL_FRAMES);
+                this.x += Math.round(($gameMap._arpgHeroRecoilX || 0) * recoilMag);
+                this.y += Math.round(($gameMap._arpgHeroRecoilY || 0) * recoilMag * 0.75);
             }
         } else if (this._character instanceof Game_Event && this._character._arpg) {
             var st = this._character._arpg;
@@ -3223,6 +3312,8 @@
             var actor = getHeroActor();
             var sh = getEquippedShieldInfo(actor);
             var isParry = $gameMap._arpgGuardFrames <= 12;
+            var kickOff = heroShieldKickOffset();
+            var kickThick = $gameMap._arpgShieldKick > 0 ? 2 : 0;
             var sbmp = this._arpgShieldSprite.bitmap;
             var sctx = sbmp.context;
             sctx.clearRect(0, 0, 64, 64);
@@ -3232,7 +3323,7 @@
             sctx.beginPath();
             sctx.arc(0, 0, 21, -0.95, 0.95);
             sctx.strokeStyle = isParry ? '#ffd700' : (sh.mirror ? '#66ffff' : '#ff3b5c');
-            sctx.lineWidth = isParry ? 7 : 5;
+            sctx.lineWidth = (isParry ? 7 : 5) + kickThick;
             sctx.lineCap = 'round';
             sctx.stroke();
             sctx.beginPath();
@@ -3242,8 +3333,8 @@
             sctx.stroke();
             sctx.restore();
             sbmp._setDirty();
-            this._arpgShieldSprite.x = px + Math.round(gv.x * 12);
-            this._arpgShieldSprite.y = py + 2 + Math.round(gv.y * 12);
+            this._arpgShieldSprite.x = px + Math.round(gv.x * 12) + kickOff.x;
+            this._arpgShieldSprite.y = py + 2 + Math.round(gv.y * 12) + kickOff.y;
             this._arpgShieldSprite.visible = true;
         } else {
             this._arpgShieldSprite.visible = false;
