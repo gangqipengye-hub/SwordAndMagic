@@ -1,7 +1,7 @@
 """Add Chapter Seven, The Empty Plate in the Rain, to the v4.9 bridge project."""
 
 from build_bell_mainline import PUBLIC, SEALED, add_map_info, paint, switched, teleport, var_equals
-from build_bell_story import DECISION, HERO, choices, event, load, page, reserve, save, se, switch, talk, text, when
+from build_bell_story import DECISION, HERO, LUOKE, choices, event, load, page, reserve, save, se, switch, talk, text, when
 from build_bridge_chapter import DOCKET, FINISHED as BRIDGE_CLOSED, OFFICE, OFFICE_NAME, SHEN, stone_room
 from build_closure_chapter import set_value
 
@@ -15,7 +15,7 @@ GUILD_ENTRY = "接续雨夜空牌"
 PUBLIC_ENTRY, SEALED_ENTRY = "凭试行公报去分水房", "凭三站会签条去交岗廊"
 END_PUBLIC, END_SEALED = "签发双刻放行单", "把空牌交南站验收"
 LIN = ("分水工林栎", "People2", 0)
-LU = ("西端值守露珂", "People1", 1)
+LU = ("西端值守露珂", LUOKE[1], LUOKE[2])
 QIN = ("医师秦禾", "People1", 5)
 YU = ("老闸工余舟", "People2", 4)
 

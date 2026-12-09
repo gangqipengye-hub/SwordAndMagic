@@ -161,6 +161,17 @@ class WatchTest(unittest.TestCase):
                 self.assertNotIn(watch.FINISHED, r.switches)
                 self.assertFalse(r.labels)
 
+    def test_luoke_keeps_her_established_portrait(self):
+        event = find(self.stations, "西端值守露珂")
+        sprites = [page["image"] for page in event["pages"] if page["image"]["characterName"]]
+        self.assertTrue(sprites)
+        for image in sprites:
+            self.assertEqual((image["characterName"], image["characterIndex"]), (story.LUOKE[1], story.LUOKE[2]))
+        faces = [cmd["parameters"][:2] for page in event["pages"] for cmd in page["list"]
+                 if cmd["code"] == 101 and cmd["parameters"][0]]
+        self.assertTrue(faces)
+        self.assertTrue(all(face == [story.LUOKE[1], story.LUOKE[2]] for face in faces))
+
     def test_sealed_decoys_and_state_resume(self):
         r = Runtime(switches=[watch.STARTED])
         e = lambda name, *pick: r.run(find(self.stations, name), *pick)
