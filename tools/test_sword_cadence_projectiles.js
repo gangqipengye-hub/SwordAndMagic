@@ -565,12 +565,17 @@ function testHurtFlashTintByKind(h) {
         const ev = h.spawnEnemy(8, 8, { hp: 1000 });
         $gameMap.damageArpgEnemy(ev, 20, kind, 1);
         assert(ev._arpg.hurtKind === kind, "hurtKind must record " + kind);
-        // hurtFlash === 14 (> 8): solid 255 pure white impact frame
-        const solidSp = h.spriteOf(ev);
-        assert(JSON.stringify(solidSp._blend) === "[255,255,255,255]",
-            `hurtFlash > 8 must stay pure white 255 for ${kind}, got ${JSON.stringify(solidSp._blend)}`);
+        if (kind !== "burn") {
+            // Direct hit (hurtFlash === 14 > 8): solid 255 pure white impact frame
+            const solidSp = h.spriteOf(ev);
+            assert(JSON.stringify(solidSp._blend) === "[255,255,255,255]",
+                `hurtFlash > 8 must stay pure white 255 for ${kind}, got ${JSON.stringify(solidSp._blend)}`);
+            ev._arpg.hurtFlash = 8;
+        } else {
+            // Burn DoT sets hurtFlash === 8 directly (no flinch / no 255 impact frame)
+            assert(ev._arpg.hurtFlash === 8, `burn hurtFlash should be 8, got ${ev._arpg.hurtFlash}`);
+        }
         // hurtFlash <= 8: tinted by hurtKind
-        ev._arpg.hurtFlash = 8;
         const tintedSp = h.spriteOf(ev);
         assert(tintedSp._blend[0] === rgb[0] && tintedSp._blend[1] === rgb[1] && tintedSp._blend[2] === rgb[2] && tintedSp._blend[3] === 240,
             `hurtFlash <= 8 tint mismatch for ${kind}, got ${JSON.stringify(tintedSp._blend)}`);
