@@ -31,6 +31,7 @@
  *   快捷喝药   : H 键（优先治疗药，其次秘制红茶/战地干粮）
  *   互动对话   : 靠近 NPC / 宝箱按 E / 空格 / Enter
  *   地刺停用   : 地刺可加 <arpgSpikeOffSwitch:开关ID>，开关为 ON 时停止伤害和显示
+ *   敌人攻击   : 近战挥击、远程瞄准和冲锋都有前摇；出手后有短暂后摇。受击会后仰并打断未命中的前摇。
  * ============================================================================
  */
 
@@ -173,6 +174,10 @@
     var OVERLORD_FAN_NORMAL = [-0.28, 0, 0.28];
     var OVERLORD_FAN_ENRAGED = [-0.46, -0.23, 0, 0.23, 0.46];
     var BOSS_BLAST_RADIUS = 2.75;
+    var MELEE_START = 0.92;
+    var MELEE_REACH = 1.08;
+    var DASH_HIT_REACH = 0.9;
+    var NOVA_RADIUS = 2.2;
 
     var SPELL_ORDER = [15, 16, 17, 19]; // 火球术, 冰锥术, 连锁雷弹, 圣光治愈
 
@@ -538,6 +543,15 @@
             burnTimer: 0,
             burnTick: 0,
             hurtFlash: 0,
+            recoil: 0,
+            recoilX: 0,
+            recoilY: 0,
+            knockback: null,
+            meleeWindup: 0,
+            meleeRecover: 0,
+            shotWindup: null,
+            shotRecover: 0,
+            dashRecover: 0,
             dummyBurstDmg: 0,
             dummyTimer: 0,
             dead: false
@@ -596,6 +610,389 @@
         _Game_Event_updateSelfMovement.call(this);
     };
 
+    function arpgCardinalDir(dx, dy) {
+        return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 6 : 4) : (dy > 0 ? 2 : 8);
+    }
+
+    function arpgIsRangedCaster(st) {
+        return st.enemyId === 4 || st.enemyId === 8 || st.enemyId === 10 || st.enemyId === 14 || st.enemyId === 15;
+    }
+
+    function arpgMeleeWindupFrames(st) {
+        if (st.isBoss) return 22;
+        if (st.enemyId === 4 || st.enemyId === 12) return 14;
+        if (st.enemyId === 3 || st.enemyId === 9) return 20;
+        return 18;
+    }
+
+    function arpgMeleeRecoverFrames(st) {
+        if (st.isBoss) return 18;
+        if (st.enemyId === 4 || st.enemyId === 12) return 12;
+        return 16;
+    }
+
+    function arpgShotWindupFrames(st) {
+        if (st.enemyId === 4) return 12;
+        if (st.enemyId === 10 || st.enemyId === 14 || st.enemyId === 15) return 20;
+        if (st.isBoss) return 14;
+        return 16;
+    }
+
+    function arpgAimedShots(dx, dy, specs, powerBase) {
+        var angle = Math.atan2(dy, dx);
+        var shots = [];
+        for (var i = 0; i < specs.length; i++) {
+            shots.push({
+                angle: angle + specs[i].offset,
+                power: powerBase * specs[i].power,
+                color: specs[i].color
+            });
+        }
+        return { aim: angle, shots: shots };
+    }
+
+    function arpgMeleeConnects(dx, dy, dist, dir) {
+        if (dist <= 0.62) return true;
+        if (dist > MELEE_REACH) return false;
+        var v = dirVec(dir);
+        var dot = (dx * v.x + dy * v.y) / Math.max(dist, 0.01);
+        return dot >= 0.2;
+    }
+
+    Game_Event.prototype.beginArpgShotWindup = function(pack, frames, se) {
+        var st = this._arpg;
+        st.shotWindup = {
+            remaining: frames,
+            max: frames,
+            aim: pack.aim,
+            shots: pack.shots,
+            se: se || { name: 'Earth2', pan: 0, pitch: 110, volume: 70 }
+        };
+        AudioManager.playSe({ name: 'Flash1', pan: 0, pitch: 150, volume: 42 });
+    };
+
+    Game_Event.prototype.releaseArpgShotWindup = function() {
+        var st = this._arpg;
+        var wind = st.shotWindup;
+        st.shotWindup = null;
+        if (!wind) return;
+        for (var i = 0; i < wind.shots.length; i++) {
+            var s = wind.shots[i];
+            $gameMap.spawnEnemyProjectile(this._realX, this._realY, s.angle, s.power, s.color);
+        }
+        st.shotRecover = st.isBoss ? 8 : 12;
+        AudioManager.playSe(wind.se);
+    };
+
+    Game_Event.prototype.tickArpgShotWindup = function() {
+        var wind = this._arpg.shotWindup;
+        if (!wind) return false;
+        var aimX = Math.cos(wind.aim);
+        var aimY = Math.sin(wind.aim);
+        this.setDirection(arpgCardinalDir(aimX, aimY));
+        wind.remaining--;
+        if (wind.remaining <= 0) this.releaseArpgShotWindup();
+        return true;
+    };
+
+    Game_Event.prototype.tickArpgMeleeWindup = function(dx, dy, dist) {
+        var st = this._arpg;
+        if (!(st.meleeWindup > 0)) return false;
+        var face = st.meleeDir || arpgCardinalDir(dx, dy);
+        this.setDirection(face);
+        st.meleeWindup--;
+        if (st.meleeWindup <= 0) {
+            var connected = arpgMeleeConnects(dx, dy, dist, face);
+            $gameMap.spawnArpgSparks(this._realX + dx * 0.2, this._realY + dy * 0.2, connected ? 6 : 3,
+                ['#ffcc88', '#ffffff'], 0.06);
+            if (connected) $gameMap.hurtHeroByEnemy(this);
+            AudioManager.playSe({ name: 'Slash2', pan: 0, pitch: connected ? (st.isBoss ? 78 : 96) : 118, volume: 68 });
+            st.meleeRecover = arpgMeleeRecoverFrames(st);
+            // Boss 后摇比攻击间隔短，近身时仍留得出手射击和震地的空档。
+            st.attackCd = st.isBoss ? 40 : 12;
+        }
+        return true;
+    };
+
+    Game_Event.prototype.tryStartArpgMelee = function(dist) {
+        var st = this._arpg;
+        if (st.stunTimer > 0 || st.attackCd > 0 || dist > MELEE_START) return false;
+        if (st.chargingTimer > 0 || st.dashSteps > 0 || st.fanCast || st.shotWindup) return false;
+        if (st.meleeRecover > 0 || st.shotRecover > 0 || st.dashRecover > 0) return false;
+        var dx = $gamePlayer.x - this.x;
+        var dy = $gamePlayer.y - this.y;
+        st.meleeDir = arpgCardinalDir(dx, dy);
+        st.meleeWindup = arpgMeleeWindupFrames(st);
+        this.setDirection(st.meleeDir);
+        AudioManager.playSe({ name: 'Attack1', pan: 0, pitch: st.isBoss ? 72 : 88, volume: 58 });
+        return true;
+    };
+
+    Game_Event.prototype.tickArpgRecover = function(st) {
+        if (st.meleeRecover > 0) {
+            st.meleeRecover--;
+            return true;
+        }
+        if (st.shotRecover > 0) {
+            st.shotRecover--;
+            return true;
+        }
+        if (st.dashRecover > 0) {
+            st.dashRecover--;
+            return true;
+        }
+        return false;
+    };
+
+    Game_Event.prototype.tickArpgBossPhase = function(st) {
+        if (!st.isBoss) return;
+        var isOverlord = st.enemyId === 16;
+        var p2Ratio = isOverlord ? 0.6 : 0.5;
+        if (!st.phase2 && st.hp <= st.mhp * p2Ratio) {
+            st.phase2 = true;
+            AudioManager.playSe({ name: 'Powerup', pan: 0, pitch: 90, volume: 90 });
+            $gameMap.spawnArpgPopup(this._realX, this._realY - 1.2, isOverlord ? '领域展开·曼巴觉醒!' : '核心狂暴! 哼哼啊啊!', '#ff5555');
+        }
+    };
+
+    Game_Event.prototype.tickArpgBossCommitted = function(st, dx, dy, dist) {
+        if (!st.isBoss) return false;
+        var isOverlord = st.enemyId === 16;
+        if (isOverlord && st.fanCast) {
+            var cast = st.fanCast;
+            cast.remaining--;
+            if (cast.remaining === 0) {
+                st.fanCast = null;
+                for (var oi = 0; oi < cast.rays.length; oi++) {
+                    $gameMap.spawnEnemyProjectile(cast.x, cast.y, cast.rays[oi].angle,
+                        st.mat * 1.35, oi % 2 === 0 ? '#ff3b5c' : '#aa44ff');
+                }
+                AudioManager.playSe({ name: 'Earth2', pan: 0, pitch: 110, volume: 70 });
+            }
+            return true;
+        }
+        if (st.chargingTimer > 0) {
+            st.chargingTimer--;
+            if (st.chargingTimer === 0) {
+                AudioManager.playSe({ name: 'Explosion2', pan: 0, pitch: 90, volume: 90 });
+                $gameScreen.startShake(6, 6, 20);
+                $gameMap.spawnShockwaveRing(this._realX, this._realY, 2.8, isOverlord ? '#ff3b5c' : '#ffaa22');
+                $gameMap.spawnArpgSparks(this._realX, this._realY, 16, ['#ffaa22', '#ff4444', '#ffffff'], 0.14);
+                var blastDist = isOverlord ? Math.hypot($gamePlayer._realX - this._realX,
+                    $gamePlayer._realY - this._realY) : dist;
+                if (blastDist <= BOSS_BLAST_RADIUS) $gameMap.hurtHeroByBossBlast(this);
+                st.chargeCd = isOverlord ? (st.phase2 ? 230 : 300) : (st.phase2 ? 260 : 340);
+            }
+            return true;
+        }
+        return false;
+    };
+
+    Game_Event.prototype.decideArpgBossAttack = function(st, dx, dy, dist, allowAct) {
+        var isOverlord = st.enemyId === 16;
+        if (st.chargingTimer > 0 || st.fanCast || st.shotWindup) return false;
+        if (st.chargeCd > 0) st.chargeCd--;
+        if (allowAct && st.chargeCd <= 0 && dist <= 7.0) {
+            st.chargingTimer = isOverlord ? 65 : 72;
+            AudioManager.playSe({ name: 'Flash1', pan: 0, pitch: 110, volume: 85 });
+            $gameMap.spawnArpgPopup(this._realX, this._realY - 1.3,
+                isOverlord ? '深渊震荡！撤出金圈！' : '蓄力社会摇! 快闪避!', '#ffd700');
+            return true;
+        }
+        if (st.shotCd > 0) st.shotCd--;
+        if (!(allowAct && st.shotCd <= 0 && dist <= 9.0)) return false;
+        var angle = Math.atan2(dy, dx);
+        if (isOverlord) {
+            var duration = st.phase2 ? 27 : 36;
+            var offsets = st.phase2 ? OVERLORD_FAN_ENRAGED : OVERLORD_FAN_NORMAL;
+            var castX = this._realX;
+            var castY = this._realY;
+            angle = Math.atan2($gamePlayer._realY - castY, $gamePlayer._realX - castX);
+            var rays = [];
+            for (var k = 0; k < offsets.length; k++) {
+                var rayAngle = angle + offsets[k];
+                rays.push({ angle: rayAngle, length: $gameMap.arpgEnemyOrbTravel(castX, castY, rayAngle) });
+            }
+            st.fanCast = { x: castX, y: castY, duration: duration, remaining: duration, rays: rays };
+            // 把预警计入原有射击间隔；蓄力期间不转向、不追击。
+            st.shotCd = (st.phase2 ? 75 : 95) - duration;
+            AudioManager.playSe({ name: 'Flash1', pan: 0, pitch: 90, volume: 74 });
+            $gameMap.spawnArpgPopup(castX, castY + 0.85, '扇形弹幕！横移或举盾！', '#ff9bc8');
+            return true;
+        }
+        st.shotCd = st.phase2 ? 80 : 125;
+        var specs = st.phase2 ? [
+            { offset: -0.30, power: 1.35, color: '#aa44ff' },
+            { offset: 0, power: 1.35, color: '#ff4488' },
+            { offset: 0.30, power: 1.35, color: '#aa44ff' }
+        ] : [
+            { offset: 0, power: 1.25, color: '#dd9944' }
+        ];
+        this.beginArpgShotWindup(arpgAimedShots(dx, dy, specs, st.mat), arpgShotWindupFrames(st),
+            { name: 'Earth2', pan: 0, pitch: 110, volume: 70 });
+        return true;
+    };
+
+    Game_Event.prototype.tickArpgDash = function(st, dx, dy, dist) {
+        if (st.isBoss) return false;
+        if (st.dashSteps > 0) {
+            if (dist < DASH_HIT_REACH && st.attackCd <= 0) {
+                $gameMap.hurtHeroByEnemy(this);
+                st.attackCd = 38;
+            }
+            if (!this.isMoving()) {
+                this.setMoveSpeed(5);
+                this.moveStraight(st.dashDir);
+                st.dashSteps--;
+                if (!this.isMovementSucceeded()) {
+                    st.dashSteps = 0;
+                    st.stunTimer = 25;
+                    st.dashRecover = 0;
+                } else if (st.dashSteps <= 0) {
+                    st.dashRecover = st.enemyId === 12 ? 12 : (st.enemyId === 9 ? 22 : 18);
+                }
+            }
+            return true;
+        }
+        if (st.chargingTimer > 0 && (st.enemyId === 3 || st.enemyId === 9 || st.enemyId === 12)) {
+            st.chargingTimer--;
+            this.setDirection(arpgCardinalDir(dx, dy));
+            if (st.chargingTimer === 0) {
+                st.dashSteps = st.enemyId === 9 ? 4 : 3;
+                st.dashDir = arpgCardinalDir(dx, dy);
+                AudioManager.playSe({ name: 'Blow2', pan: 0, pitch: st.enemyId === 12 ? 135 : 120, volume: 85 });
+                st.chargeCd = st.enemyId === 12 ? 130 : (st.enemyId === 9 ? 150 : 200);
+            }
+            return true;
+        }
+        return false;
+    };
+
+    Game_Event.prototype.tickArpgNova = function(st, dist) {
+        if (st.enemyId !== 15 || !(st.chargingTimer > 0)) return false;
+        st.chargingTimer--;
+        if (st.chargingTimer === 0) {
+            AudioManager.playSe({ name: 'Explosion1', pan: 0, pitch: 115, volume: 85 });
+            $gameMap.spawnShockwaveRing(this._realX, this._realY, NOVA_RADIUS, '#bb55ff');
+            if (dist <= NOVA_RADIUS) $gameMap.hurtHeroByBossBlast(this);
+            st.chargeCd = 210;
+        }
+        return true;
+    };
+
+    Game_Event.prototype.decideArpgCharger = function(st, dx, dy, dist) {
+        var isWolf = st.enemyId === 12;
+        if (st.chargeCd > 0) st.chargeCd--;
+        if (st.chargeCd <= 0 && dist <= 5.5 && dist >= 1.3) {
+            st.chargingTimer = isWolf ? 24 : 36;
+            $gameMap.spawnArpgPopup(this._realX, this._realY - 1.0, isWolf ? '疾风扑击!' : '野猪冲锋!', isWolf ? '#aa88ff' : '#ff8844');
+            return true;
+        }
+        if (st.enemyId === 9) {
+            if (st.shotCd > 0) st.shotCd--;
+            if (st.shotCd <= 0 && dist <= 7.0) {
+                st.shotCd = 140;
+                this.beginArpgShotWindup(arpgAimedShots(dx, dy, [
+                    { offset: -0.2, power: 1.1, color: '#ff6644' },
+                    { offset: 0.2, power: 1.1, color: '#ff6644' }
+                ], st.mat), arpgShotWindupFrames(st), { name: 'Earth2', pan: 0, pitch: 100, volume: 65 });
+                return true;
+            }
+        }
+        return false;
+    };
+
+    Game_Event.prototype.decideArpgRanged = function(st, dx, dy, dist) {
+        if (st.enemyId === 15) {
+            if (st.chargeCd > 0) st.chargeCd--;
+            if (st.chargeCd <= 0 && dist <= 3.2) {
+                st.chargingTimer = 28;
+                $gameMap.spawnArpgPopup(this._realX, this._realY - 1.0, '奥术新星！离开紫圈！', '#bb55ff');
+                return true;
+            }
+        }
+        if (st.shotCd > 0) st.shotCd--;
+        var maxRange = (st.enemyId === 10 || st.enemyId === 15) ? 7.8 : 6.2;
+        if (st.shotCd > 0 || dist > maxRange) return false;
+        var specs;
+        var se;
+        var cd;
+        if (st.enemyId === 10) {
+            cd = 95;
+            specs = [
+                { offset: -0.22, power: 1.05, color: '#bb66ff' },
+                { offset: 0.22, power: 1.05, color: '#ffffff' }
+            ];
+            se = { name: 'Wind4', pan: 0, pitch: 115, volume: 75 };
+            $gameMap.spawnArpgPopup(this._realX, this._realY - 1.1, '铁山靠剑气!', '#dd99ff');
+        } else if (st.enemyId === 15) {
+            cd = 90;
+            specs = [
+                { offset: -0.28, power: 1.15, color: '#bb55ff' },
+                { offset: 0, power: 1.15, color: '#ff44aa' },
+                { offset: 0.28, power: 1.15, color: '#bb55ff' }
+            ];
+            se = { name: 'Earth2', pan: 0, pitch: 120, volume: 75 };
+        } else if (st.enemyId === 14) {
+            cd = 115;
+            specs = [
+                { offset: -0.16, power: 1.1, color: '#bb55ff' },
+                { offset: 0.16, power: 1.1, color: '#bb55ff' }
+            ];
+            se = { name: 'Wind4', pan: 0, pitch: 105, volume: 65 };
+        } else if (st.enemyId === 8) {
+            cd = 120;
+            specs = [{ offset: 0, power: 1.05, color: '#e8b866' }];
+            se = { name: 'Wind2', pan: 0, pitch: 120, volume: 65 };
+        } else {
+            cd = 155;
+            specs = [{ offset: 0, power: 1.1, color: '#66ddaa' }];
+            se = { name: 'Wind2', pan: 0, pitch: 130, volume: 60 };
+        }
+        st.shotCd = cd;
+        this.beginArpgShotWindup(arpgAimedShots(dx, dy, specs, st.mat), arpgShotWindupFrames(st), se);
+        return true;
+    };
+
+    Game_Event.prototype.stepArpgChase = function(st, dx, dy, dist) {
+        if (this.isMoving()) return;
+        if (st.moveCd > 0) {
+            st.moveCd--;
+            return;
+        }
+        var slowMult = st.slowTimer > 0 ? 1.8 : 1.0;
+        var baseSpeed = st.isBoss ? (st.phase2 ? 3.5 : 3) : Math.max(2.6, Math.min(4, 2.6 + st.agi / 20));
+        this.setMoveSpeed(st.slowTimer > 0 ? Math.max(2, baseSpeed - 1) : baseSpeed);
+
+        if (!st.isBoss && arpgIsRangedCaster(st)) {
+            var comfort = st.enemyId === 4 ? 1.8 : (st.enemyId === 8 ? 2.4 : 3.0);
+            if (dist < comfort) {
+                this.moveAwayFromPlayer();
+                st.moveCd = Math.round((st.enemyId === 8 ? 24 : 20) * slowMult);
+                return;
+            }
+            if (dist <= 6.2 && Math.random() < 0.45) {
+                var face = arpgCardinalDir(dx, dy);
+                var side = (face === 2 || face === 8) ? (Math.random() < 0.5 ? 4 : 6) : (Math.random() < 0.5 ? 2 : 8);
+                this.moveStraight(side);
+                if (!this.isMovementSucceeded()) this.moveTowardPlayer();
+                st.moveCd = Math.round(16 * slowMult);
+                return;
+            }
+        }
+
+        if (dist <= 6.2) {
+            this.moveTowardPlayer();
+            if (!this.isMovementSucceeded() && Math.random() < 0.5) {
+                this.moveRandom();
+            }
+            st.moveCd = Math.round((st.isBoss ? 14 : (st.enemyId === 1 ? 26 : 18)) * slowMult);
+        } else {
+            this.moveRandom();
+            st.moveCd = Math.round(45 * slowMult);
+        }
+    };
+
     Game_Event.prototype.updateArpgAi = function() {
         var st = this._arpg;
         if (!st || st.dead || $gameMap.isEventRunning()) return;
@@ -639,199 +1036,34 @@
         var dy = $gamePlayer.y - this.y;
         var dist = Math.hypot(dx, dy);
 
-        // 接触伤害检测（支持举盾阻挡/弹反！）
-        if (dist < 0.85 && st.attackCd <= 0) {
-            $gameMap.hurtHeroByEnemy(this);
-            st.attackCd = 38;
+        // 前摇中的重击照常结算；近战挥击和后摇不会冻住 Boss 的技能冷却。
+        this.tickArpgBossPhase(st);
+        if (this.tickArpgBossCommitted(st, dx, dy, dist)) return;
+        if (this.tickArpgDash(st, dx, dy, dist)) return;
+        if (this.tickArpgNova(st, dist)) return;
+        if (this.tickArpgShotWindup()) return;
+
+        var meleeBusy = this.tickArpgMeleeWindup(dx, dy, dist);
+        if (!st.isBoss && meleeBusy) return;
+        var recovering = this.tickArpgRecover(st);
+        if (!st.isBoss && recovering) return;
+
+        if (!meleeBusy && !recovering && this.tryStartArpgMelee(dist)) {
+            meleeBusy = true;
+            if (!st.isBoss) return;
         }
 
-        // 1. 矿坑巨像 & 第二章终局深渊魔神 Boss AI
+        var canAct = !meleeBusy && !recovering;
         if (st.isBoss) {
-            var isOverlord = st.enemyId === 16;
-            var p2Ratio = isOverlord ? 0.6 : 0.5;
-            if (!st.phase2 && st.hp <= st.mhp * p2Ratio) {
-                st.phase2 = true;
-                AudioManager.playSe({ name: 'Powerup', pan: 0, pitch: 90, volume: 90 });
-                $gameMap.spawnArpgPopup(this._realX, this._realY - 1.2, isOverlord ? '领域展开·曼巴觉醒!' : '核心狂暴! 哼哼啊啊!', '#ff5555');
-            }
-            if (isOverlord && st.fanCast) {
-                var cast = st.fanCast;
-                cast.remaining--;
-                if (cast.remaining === 0) {
-                    st.fanCast = null;
-                    for (var oi = 0; oi < cast.rays.length; oi++) {
-                        $gameMap.spawnEnemyProjectile(cast.x, cast.y, cast.rays[oi].angle,
-                            st.mat * 1.35, oi % 2 === 0 ? '#ff3b5c' : '#aa44ff');
-                    }
-                    AudioManager.playSe({ name: 'Earth2', pan: 0, pitch: 110, volume: 70 });
-                }
-                return;
-            }
-            if (st.chargingTimer > 0) {
-                st.chargingTimer--;
-                if (st.chargingTimer === 0) {
-                    AudioManager.playSe({ name: 'Explosion2', pan: 0, pitch: 90, volume: 90 });
-                    $gameScreen.startShake(6, 6, 20);
-                    $gameMap.spawnShockwaveRing(this._realX, this._realY, 2.8, isOverlord ? '#ff3b5c' : '#ffaa22');
-                    $gameMap.spawnArpgSparks(this._realX, this._realY, 16, ['#ffaa22', '#ff4444', '#ffffff'], 0.14);
-                    var blastDist = isOverlord ? Math.hypot($gamePlayer._realX - this._realX,
-                        $gamePlayer._realY - this._realY) : dist;
-                    if (blastDist <= BOSS_BLAST_RADIUS) $gameMap.hurtHeroByBossBlast(this);
-                    st.chargeCd = isOverlord ? (st.phase2 ? 230 : 300) : (st.phase2 ? 260 : 340);
-                }
-                return;
-            }
-            st.chargeCd--;
-            if (st.chargeCd <= 0 && dist <= 7.0) {
-                st.chargingTimer = isOverlord ? 65 : 72;
-                AudioManager.playSe({ name: 'Flash1', pan: 0, pitch: 110, volume: 85 });
-                $gameMap.spawnArpgPopup(this._realX, this._realY - 1.3,
-                    isOverlord ? '深渊震荡！撤出金圈！' : '蓄力社会摇! 快闪避!', '#ffd700');
-                return;
-            }
-            st.shotCd--;
-            if (st.shotCd <= 0 && dist <= 9.0) {
-                var angle = Math.atan2(dy, dx);
-                if (isOverlord) {
-                    var duration = st.phase2 ? 27 : 36;
-                    var offsets = st.phase2 ? OVERLORD_FAN_ENRAGED : OVERLORD_FAN_NORMAL;
-                    var castX = this._realX;
-                    var castY = this._realY;
-                    angle = Math.atan2($gamePlayer._realY - castY, $gamePlayer._realX - castX);
-                    var rays = [];
-                    for (var k = 0; k < offsets.length; k++) {
-                        var rayAngle = angle + offsets[k];
-                        rays.push({ angle: rayAngle, length: $gameMap.arpgEnemyOrbTravel(castX, castY, rayAngle) });
-                    }
-                    st.fanCast = { x: castX, y: castY, duration: duration, remaining: duration, rays: rays };
-                    // 把预警计入原有射击间隔；蓄力期间不转向、不追击。
-                    st.shotCd = (st.phase2 ? 75 : 95) - duration;
-                    AudioManager.playSe({ name: 'Flash1', pan: 0, pitch: 90, volume: 74 });
-                    $gameMap.spawnArpgPopup(castX, castY + 0.85, '扇形弹幕！横移或举盾！', '#ff9bc8');
-                    return;
-                } else {
-                    st.shotCd = st.phase2 ? 80 : 125;
-                    if (st.phase2) {
-                        $gameMap.spawnEnemyProjectile(this._realX, this._realY, angle - 0.30, st.mat * 1.35, '#aa44ff');
-                        $gameMap.spawnEnemyProjectile(this._realX, this._realY, angle, st.mat * 1.35, '#ff4488');
-                        $gameMap.spawnEnemyProjectile(this._realX, this._realY, angle + 0.30, st.mat * 1.35, '#aa44ff');
-                    } else {
-                        $gameMap.spawnEnemyProjectile(this._realX, this._realY, angle, st.mat * 1.25, '#dd9944');
-                    }
-                }
-                AudioManager.playSe({ name: 'Earth2', pan: 0, pitch: 110, volume: 70 });
-            }
-        }
-        // 2. 野猪 / 野猪领主 / 暗影疾风狼 冲锋扑击 AI
-        else if (st.enemyId === 3 || st.enemyId === 9 || st.enemyId === 12) {
-            var isWolf = st.enemyId === 12;
-            if (st.dashSteps > 0) {
-                if (!this.isMoving()) {
-                    this.setMoveSpeed(5);
-                    this.moveStraight(st.dashDir);
-                    st.dashSteps--;
-                    if (!this.isMovementSucceeded()) {
-                        st.dashSteps = 0;
-                        st.stunTimer = 25;
-                    }
-                }
-                return;
-            }
-            if (st.chargingTimer > 0) {
-                st.chargingTimer--;
-                if (st.chargingTimer === 0) {
-                    st.dashSteps = st.enemyId === 9 ? 4 : 3;
-                    st.dashDir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 6 : 4) : (dy > 0 ? 2 : 8);
-                    AudioManager.playSe({ name: 'Blow2', pan: 0, pitch: isWolf ? 135 : 120, volume: 85 });
-                    st.chargeCd = isWolf ? 130 : (st.enemyId === 9 ? 150 : 200);
-                }
-                return;
-            }
-            st.chargeCd--;
-            if (st.chargeCd <= 0 && dist <= 5.5 && dist >= 1.3) {
-                st.chargingTimer = isWolf ? 24 : 36;
-                $gameMap.spawnArpgPopup(this._realX, this._realY - 1.0, isWolf ? '疾风扑击!' : '野猪冲锋!', isWolf ? '#aa88ff' : '#ff8844');
-                return;
-            }
-            if (st.enemyId === 9) {
-                st.shotCd--;
-                if (st.shotCd <= 0 && dist <= 7.0) {
-                    st.shotCd = 140;
-                    var bAng = Math.atan2(dy, dx);
-                    $gameMap.spawnEnemyProjectile(this._realX, this._realY, bAng - 0.2, st.mat * 1.1, '#ff6644');
-                    $gameMap.spawnEnemyProjectile(this._realX, this._realY, bAng + 0.2, st.mat * 1.1, '#ff6644');
-                }
-            }
-        }
-        // 3. 远程弹幕 & 遗迹小 Boss AI（蝙蝠 / 投矛手 / 坤剑客 / 死灵法师 / 深渊魔导师）
-        else if (st.enemyId === 4 || st.enemyId === 8 || st.enemyId === 10 || st.enemyId === 14 || st.enemyId === 15) {
-            if (st.enemyId === 15) {
-                st.chargeCd--;
-                if (st.chargeCd <= 0 && dist <= 3.0) {
-                    st.chargeCd = 210;
-                    AudioManager.playSe({ name: 'Explosion1', pan: 0, pitch: 115, volume: 85 });
-                    $gameMap.spawnShockwaveRing(this._realX, this._realY, 2.2, '#bb55ff');
-                    if (dist <= 2.2) {
-                        $gameMap.hurtHeroByBossBlast(this);
-                    }
-                }
-            }
-            st.shotCd--;
-            var maxRange = (st.enemyId === 10 || st.enemyId === 15) ? 7.8 : 6.2;
-            if (st.shotCd <= 0 && dist <= maxRange) {
-                var ang = Math.atan2(dy, dx);
-                if (st.enemyId === 10) {
-                    st.shotCd = 95;
-                    $gameMap.spawnEnemyProjectile(this._realX, this._realY, ang - 0.22, st.mat * 1.05, '#bb66ff');
-                    $gameMap.spawnEnemyProjectile(this._realX, this._realY, ang + 0.22, st.mat * 1.05, '#ffffff');
-                    $gameMap.spawnArpgPopup(this._realX, this._realY - 1.1, '铁山靠剑气!', '#dd99ff');
-                    AudioManager.playSe({ name: 'Wind4', pan: 0, pitch: 115, volume: 75 });
-                } else if (st.enemyId === 15) {
-                    st.shotCd = 90;
-                    $gameMap.spawnEnemyProjectile(this._realX, this._realY, ang - 0.28, st.mat * 1.15, '#bb55ff');
-                    $gameMap.spawnEnemyProjectile(this._realX, this._realY, ang, st.mat * 1.15, '#ff44aa');
-                    $gameMap.spawnEnemyProjectile(this._realX, this._realY, ang + 0.28, st.mat * 1.15, '#bb55ff');
-                    AudioManager.playSe({ name: 'Earth2', pan: 0, pitch: 120, volume: 75 });
-                } else if (st.enemyId === 14) {
-                    st.shotCd = 115;
-                    $gameMap.spawnEnemyProjectile(this._realX, this._realY, ang - 0.16, st.mat * 1.1, '#bb55ff');
-                    $gameMap.spawnEnemyProjectile(this._realX, this._realY, ang + 0.16, st.mat * 1.1, '#bb55ff');
-                    AudioManager.playSe({ name: 'Wind4', pan: 0, pitch: 105, volume: 65 });
-                } else if (st.enemyId === 8) {
-                    st.shotCd = 120;
-                    $gameMap.spawnEnemyProjectile(this._realX, this._realY, ang, st.mat * 1.05, '#e8b866');
-                    AudioManager.playSe({ name: 'Wind2', pan: 0, pitch: 120, volume: 65 });
-                } else {
-                    st.shotCd = 155;
-                    $gameMap.spawnEnemyProjectile(this._realX, this._realY, ang, st.mat * 1.1, '#66ddaa');
-                }
-            }
+            if (this.decideArpgBossAttack(st, dx, dy, dist, canAct)) return;
+        } else if (canAct && (st.enemyId === 3 || st.enemyId === 9 || st.enemyId === 12)) {
+            if (this.decideArpgCharger(st, dx, dy, dist)) return;
+        } else if (canAct && arpgIsRangedCaster(st)) {
+            if (this.decideArpgRanged(st, dx, dy, dist)) return;
         }
 
-        if (this.isMoving()) return;
-        if (st.moveCd > 0) {
-            st.moveCd--;
-            return;
-        }
-
-        var slowMult = st.slowTimer > 0 ? 1.8 : 1.0;
-        var baseSpeed = st.isBoss ? (st.phase2 ? 3.5 : 3) : Math.max(2.6, Math.min(4, 2.6 + st.agi / 20));
-        this.setMoveSpeed(st.slowTimer > 0 ? Math.max(2, baseSpeed - 1) : baseSpeed);
-
-        // 哥布林投矛手倾向保持中距离风筝
-        if (st.enemyId === 8 && dist < 2.2) {
-            this.moveAwayFromPlayer();
-            st.moveCd = Math.round(24 * slowMult);
-        } else if (dist <= 6.2) {
-            this.moveTowardPlayer();
-            if (!this.isMovementSucceeded() && Math.random() < 0.5) {
-                this.moveRandom();
-            }
-            st.moveCd = Math.round((st.isBoss ? 14 : (st.enemyId === 1 ? 26 : 18)) * slowMult);
-        } else {
-            this.moveRandom();
-            st.moveCd = Math.round(45 * slowMult);
-        }
+        if (!canAct) return;
+        this.stepArpgChase(st, dx, dy, dist);
     };
 
     //=========================================================================
@@ -1374,13 +1606,39 @@
     Game_Map.prototype.applyArpgHitRecoil = function(ev, dx, dy) {
         var st = ev && ev._arpg;
         if (!st || st.dead) return;
+        // Boss patterns and the combo dummy keep their own timing. Other foes flinch and lose uncommitted windups.
+        if (!st.isBoss && !st.isDummy) {
+            st.stunTimer = Math.max(st.stunTimer || 0, SWORD_HITSTUN);
+            if (st.meleeWindup > 0) {
+                st.meleeWindup = 0;
+                st.meleeRecover = Math.max(st.meleeRecover || 0, 10);
+            }
+            if (st.shotWindup) {
+                st.shotWindup = null;
+                st.shotRecover = Math.max(st.shotRecover || 0, 8);
+                st.shotCd = Math.max(st.shotCd || 0, 40);
+            }
+            if ((st.chargingTimer || 0) > 0 && !(st.dashSteps > 0)) {
+                st.chargingTimer = 0;
+                st.chargeCd = Math.max(st.chargeCd || 0, 48);
+            }
+        }
         var len = Math.hypot(dx, dy);
-        if (len < 0.05) return;
+        if (len < 0.05) {
+            var px = ($gamePlayer && $gamePlayer._realX != null) ? $gamePlayer._realX : ev._realX;
+            var py = ($gamePlayer && $gamePlayer._realY != null) ? $gamePlayer._realY : ev._realY;
+            dx = ev._realX - px;
+            dy = ev._realY - py;
+            len = Math.hypot(dx, dy);
+            if (len < 0.05) {
+                dx = 1;
+                dy = 0;
+                len = 1;
+            }
+        }
         st.recoil = HIT_RECOIL_FRAMES;
         st.recoilX = dx / len;
         st.recoilY = dy / len;
-        // Boss patterns and the combo dummy keep their own timing. Other foes flinch.
-        if (!st.isBoss && !st.isDummy) st.stunTimer = Math.max(st.stunTimer || 0, SWORD_HITSTUN);
     };
 
     Game_Map.prototype.performHeroSwordAttack = function() {
@@ -1636,7 +1894,6 @@
         this.registerArpgComboHit();
         if (proj.kind !== 'reflected') {
             this.applyArpgStrikeImpact(IMPACT_PROJECTILE);
-            this.applyArpgHitRecoil(ev, proj.vx, proj.vy);
         }
 
         if (proj.kind === 'reflected') {
@@ -1648,11 +1905,13 @@
         if (proj.kind === 'beam') {
             dmg = Math.max(1, Math.round((actor.atk * 2.4 - ev._arpg.def * 0.85) * rate * (proj.mult || 0.72)));
             this.damageArpgEnemy(ev, dmg, rate > 1.05 ? 'weak' : (rate < 0.95 ? 'resist' : 'normal'), elemId);
+            this.applyArpgHitRecoil(ev, proj.vx, proj.vy);
             return;
         }
 
         dmg = Math.max(1, Math.round((actor.mat * 3.4 - ev._arpg.mdf * 1.1) * rate * (0.95 + Math.random() * 0.1)));
         this.damageArpgEnemy(ev, dmg, rate > 1.05 ? 'weak' : (rate < 0.95 ? 'resist' : 'normal'), elemId);
+        this.applyArpgHitRecoil(ev, proj.vx, proj.vy);
 
         if (ev.isArpgEnemy()) {
             if (proj.spellId === 15 && Math.random() < 0.45) {
@@ -1782,10 +2041,10 @@
         var st = ev._arpg;
         if (!st || st.dead) return;
         st.hp = Math.max(0, st.hp - dmg);
-        st.hurtFlash = 14;
 
         // 战术连击木桩结算：累计连击或伤害解锁Switch 31并赠木桩破限徽章！
         if (st.isDummy) {
+            st.hurtFlash = 14;
             st.dummyBurstDmg += dmg;
             st.dummyTimer = 150;
             if ($gameVariables && $gameVariables.value(8) < st.dummyBurstDmg) {
@@ -1803,6 +2062,15 @@
                 $gameMessage.add('获得 120G 与暴击饰品【木桩破限徽章】！\n别忘了按 ESC 去装备界面戴上它！');
             }
             return;
+        }
+
+        if (flag === 'burn') {
+            st.hurtFlash = 8;
+        } else {
+            st.hurtFlash = 14;
+            var px = ($gamePlayer && $gamePlayer._realX != null) ? $gamePlayer._realX : ev._realX;
+            var py = ($gamePlayer && $gamePlayer._realY != null) ? $gamePlayer._realY : ev._realY;
+            this.applyArpgHitRecoil(ev, ev._realX - px, ev._realY - py);
         }
 
         var label = String(dmg);
@@ -2592,9 +2860,17 @@
                 this.setBlendColor([255, 255, 255, flashSolid ? 255 : (flashOn ? 240 : 36)]);
             } else if (st.stunTimer > 0) {
                 this.setBlendColor([100, 220, 255, (Math.floor(st.stunTimer / 3) % 2 === 0) ? 180 : 60]);
+            } else if (st.meleeWindup > 0) {
+                var mp = (Math.floor(st.meleeWindup / 3) % 2 === 0) ? 180 : 50;
+                this.setBlendColor([255, 210, 80, mp]);
+            } else if (st.shotWindup) {
+                var sp = (Math.floor(st.shotWindup.remaining / 3) % 2 === 0) ? 150 : 40;
+                this.setBlendColor([120, 210, 255, sp]);
             } else if (st.chargingTimer > 0) {
                 var pulse = (Math.floor(st.chargingTimer / 4) % 2 === 0) ? 160 : 40;
                 this.setBlendColor([255, 160, 0, pulse]);
+            } else if ((st.meleeRecover || 0) > 0 || (st.shotRecover || 0) > 0 || (st.dashRecover || 0) > 0) {
+                this.setBlendColor([150, 160, 180, 90]);
             } else if (st.slowTimer > 0) {
                 this.setBlendColor([80, 200, 255, 90]);
             } else {
@@ -2625,6 +2901,8 @@
         this._arpgVfxSprites = {};
         this._arpgEnemyBars = {};
         this._arpgEnemyWarns = {};
+        this._arpgMeleeMarks = {};
+        this._arpgAimLines = {};
         this._arpgSpikes = {};
         this._arpgWindmills = {};
         this._arpgSparkBitmaps = {};
@@ -2994,9 +3272,13 @@
         // 1. 敌人血条与警示圈
         var seenBars = {};
         var seenWarns = {};
+        var seenMelee = {};
+        var seenAims = {};
         var seenFans = {};
         var seenSpikes = {};
         var seenWindmills = {};
+        this._arpgMeleeMarks = this._arpgMeleeMarks || {};
+        this._arpgAimLines = this._arpgAimLines || {};
         for (var i = 0; i < events.length; i++) {
             var ev = events[i];
             if (!ev) continue;
@@ -3079,14 +3361,16 @@
                 seenWarns[eid] = true;
                 var warn = this._arpgEnemyWarns[eid];
                 if (!warn) {
-                    var rPx = st.isBoss ? Math.round(BOSS_BLAST_RADIUS * $gameMap.tileWidth()) : 42;
+                    var tw = ($gameMap.tileWidth && $gameMap.tileWidth()) || 48;
+                    var warnTiles = st.isBoss ? BOSS_BLAST_RADIUS : (st.enemyId === 15 ? NOVA_RADIUS : 0);
+                    var rPx = warnTiles > 0 ? Math.round(warnTiles * tw) : 42;
                     var wb = new Bitmap(rPx * 2 + 12, rPx * 2 + 12);
                     var wctx = wb.context;
                     wctx.beginPath();
                     wctx.arc(rPx + 6, rPx + 6, rPx, 0, Math.PI * 2);
-                    wctx.fillStyle = st.isBoss ? 'rgba(255, 65, 30, 0.16)' : 'rgba(255, 140, 40, 0.18)';
+                    wctx.fillStyle = st.isBoss ? 'rgba(255, 65, 30, 0.16)' : (st.enemyId === 15 ? 'rgba(170, 70, 255, 0.16)' : 'rgba(255, 140, 40, 0.18)');
                     wctx.fill();
-                    wctx.strokeStyle = st.isBoss ? 'rgba(255, 215, 0, 0.9)' : 'rgba(255, 120, 40, 0.85)';
+                    wctx.strokeStyle = st.isBoss ? 'rgba(255, 215, 0, 0.9)' : (st.enemyId === 15 ? 'rgba(210, 140, 255, 0.9)' : 'rgba(255, 120, 40, 0.85)');
                     wctx.lineWidth = 3;
                     wctx.stroke();
                     wb._setDirty();
@@ -3102,6 +3386,59 @@
                 warn.opacity = st.enemyId === 16 ? 145 + Math.round(110 * (1 - st.chargingTimer / 65))
                     : 160 + Math.round(70 * Math.sin(st.chargingTimer * 0.35));
             }
+            if (st.meleeWindup > 0) {
+                seenMelee[eid] = true;
+                var mark = this._arpgMeleeMarks[eid];
+                if (!mark) {
+                    var mb = new Bitmap(48, 48);
+                    var mctx = mb.context;
+                    mctx.translate(24, 24);
+                    mctx.beginPath();
+                    mctx.moveTo(0, 0);
+                    mctx.arc(0, 0, 20, -0.9, 0.9);
+                    mctx.closePath();
+                    mctx.fillStyle = 'rgba(255, 190, 60, 0.28)';
+                    mctx.fill();
+                    mctx.strokeStyle = 'rgba(255, 230, 140, 0.95)';
+                    mctx.lineWidth = 2;
+                    mctx.stroke();
+                    mb._setDirty();
+                    mark = new Sprite(mb);
+                    mark._ownsBitmap = true;
+                    mark.anchor.x = 0.5;
+                    mark.anchor.y = 0.5;
+                    this._arpgMeleeMarks[eid] = mark;
+                    this._arpgLayer.addChild(mark);
+                }
+                var mv = dirVec(ev.direction());
+                mark.rotation = dirAngle(ev.direction());
+                mark.x = this.worldToScreenX(ev._realX) + mv.x * 18;
+                mark.y = this.worldToScreenY(ev._realY) + mv.y * 14;
+                var windMax = arpgMeleeWindupFrames(st);
+                mark.opacity = 80 + Math.round(175 * (1 - st.meleeWindup / windMax));
+            }
+            if (st.shotWindup && st.shotWindup.shots && st.shotWindup.shots.length) {
+                seenAims[eid] = true;
+                var aim = this._arpgAimLines[eid];
+                if (!aim) {
+                    var ab = new Bitmap(88, 8);
+                    var actx = ab.context;
+                    actx.fillStyle = 'rgba(255, 226, 130, 0.95)';
+                    actx.fillRect(0, 2, 88, 4);
+                    ab._setDirty();
+                    aim = new Sprite(ab);
+                    aim._ownsBitmap = true;
+                    aim.anchor.x = 0;
+                    aim.anchor.y = 0.5;
+                    this._arpgAimLines[eid] = aim;
+                    this._arpgTelegraphLayer.addChild(aim);
+                }
+                aim.rotation = st.shotWindup.aim;
+                aim.x = this.worldToScreenX(ev._realX);
+                aim.y = this.worldToScreenY(ev._realY);
+                var aimProg = 1 - st.shotWindup.remaining / Math.max(1, st.shotWindup.max);
+                aim.opacity = 90 + Math.round(165 * aimProg);
+            }
         }
         for (var bId in this._arpgEnemyBars) {
             if (Object.prototype.hasOwnProperty.call(this._arpgEnemyBars, bId) && !seenBars[bId]) {
@@ -3113,6 +3450,18 @@
             if (Object.prototype.hasOwnProperty.call(this._arpgEnemyWarns, wId) && !seenWarns[wId]) {
                 this.destroyArpgSprite(this._arpgEnemyWarns[wId]);
                 delete this._arpgEnemyWarns[wId];
+            }
+        }
+        for (var mId in this._arpgMeleeMarks) {
+            if (Object.prototype.hasOwnProperty.call(this._arpgMeleeMarks, mId) && !seenMelee[mId]) {
+                this.destroyArpgSprite(this._arpgMeleeMarks[mId]);
+                delete this._arpgMeleeMarks[mId];
+            }
+        }
+        for (var aId in this._arpgAimLines) {
+            if (Object.prototype.hasOwnProperty.call(this._arpgAimLines, aId) && !seenAims[aId]) {
+                this.destroyArpgSprite(this._arpgAimLines[aId]);
+                delete this._arpgAimLines[aId];
             }
         }
 
