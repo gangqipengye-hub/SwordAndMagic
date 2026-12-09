@@ -38,8 +38,8 @@
   "tools/playtest_combat_landing.py": "1c8547e4afb5ad5d397957ee93211ffd76324282177ebb7377529f4cc29bb400",
   "tools/playtest_mine_boss.py": "5df7a37cce116486896740ef41185ccc70922bf761bab3c36344370d7681575b",
   "tools/action_input_harness.js": "d7eea40b033ef3f48738239685b6ff50e1fd807aeab4bc82862a47e927db14dc",
-  "tools/measure_action_feel.js": "11596320c645b4813b98477a2cdf22004f35f0b508f54b571c15b0ffd9cbe091",
-  "tools/test_action_feel.py": "5f01a4424dae130c8b3477bc7273bcb32d69f8a8ed6516ebb3a819216641ae07",
+  "tools/measure_action_feel.js": "57c8434011603d791da7a0c07d36230d6881310ca448e8082e6ff8a57022af8f",
+  "tools/test_action_feel.py": "a766e08395ee78541ad336a7002a2ae7b46134fbe99b8e48441ce1bc41641627",
   "tools/test_action_invariants.py": "6a773860f29cf6d26123bc2403b3e428e45eb5f68eb5600046475066a6d4a0ec",
   "tools/test_story_hooks.py": "3c4299cc3ff4222369cdaa10b0eb35c2d547e6961e26e4e777d031d1db3112cd"
 }

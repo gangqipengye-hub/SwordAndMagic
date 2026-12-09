@@ -4,7 +4,10 @@ The node script evaluates game/js/plugins/ZeldaActionRPG.js. It does not need
 RPG Maker MV, a map, or a browser. The numbers below are the plugin shipped in
 this worktree. Point node tools/measure_action_feel.js at another copy of the
 plugin, or pass --revisions, to measure other branches. This file does not
-change that plugin.
+change that plugin. The awkwardness cases lock this worktree: how long a turn
+waits, whether a held walk has an empty frame, how two directions and a corner
+move, and whether the sprite leans. The five-revision comparison is the
+--revisions run, not this file.
 """
 
 import json
@@ -121,6 +124,132 @@ class ActionFeelTests(unittest.TestCase):
         self.assertEqual(queued["facingAfterTurn"], 2)
         self.assertEqual(queued["spriteLeadX"], 0)
         self.assertEqual(queued["spriteLeadY"], 0)
+
+    def test_held_walk_turn_corner_and_sprite_do_not_add_a_hitch(self):
+        still = {"x": 0, "y": 0, "scaleX": 1, "scaleY": 1}
+        awkward = self.result["awkward"]
+        coordinates = awkward["coordinates"]
+        self.assertEqual(coordinates["from"], -16)
+        self.assertEqual(coordinates["to"], 48)
+        self.assertEqual(coordinates["distancePerFrame"], 0.0625)
+        self.assertEqual(coordinates["decreasingDiffs"], [])
+        self.assertEqual(len(coordinates["increasing"]), 1)
+        rhythm = coordinates["increasing"][0]
+        self.assertEqual(rhythm["frames"], 16)
+        self.assertEqual(rhythm["count"], 65)
+        self.assertEqual(rhythm["minLast"], 0.0625)
+        self.assertEqual(rhythm["maxLast"], 0.0625)
+        self.assertIsNone(rhythm["starts"])
+
+        chain = awkward["chain"]
+        self.assertEqual(chain["startTile"], [5, 5])
+        self.assertEqual(chain["framesPerTile"], [16] * 20)
+        self.assertEqual(chain["tileBoundaries"], 19)
+        self.assertEqual(chain["emptyFramesBetweenTiles"], 0)
+        self.assertEqual(chain["zeroMotionFrames"], 0)
+        self.assertTrue(chain["evenSteps"])
+        self.assertEqual(chain["shortFrames"], 0)
+        self.assertEqual(chain["simultaneousFrames"], 0)
+        self.assertEqual(chain["minDelta"], 0.0625)
+        self.assertEqual(chain["maxDelta"], 0.0625)
+        self.assertEqual(chain["arrivalDeltas"], [0.0625] * 20)
+        self.assertEqual(chain["sprite"]["first"], still)
+        self.assertEqual(chain["sprite"]["landing"], still)
+        self.assertEqual(chain["sprite"]["nextTile"], still)
+        self.assertEqual(chain["sprite"]["fullOffsetFrames"], 0)
+        self.assertEqual(chain["sprite"]["popX"], 0)
+        self.assertEqual(chain["sprite"]["popY"], 0)
+
+        early = awkward["turn"]["early"]
+        self.assertEqual(early["pressedAfterFrames"], 1)
+        self.assertEqual(early["oldFacingFrames"], 15)
+        self.assertEqual(early["continuedOnOldAxis"], 15)
+        self.assertEqual(early["zeroMotionFrames"], 0)
+        self.assertEqual(early["simultaneousFrames"], 0)
+        self.assertEqual(early["first"]["facing"], 6)
+        self.assertEqual(early["first"]["queued"], 2)
+        self.assertEqual(early["first"]["sprite"], still)
+        self.assertEqual(early["landing"]["facing"], 6)
+        self.assertFalse(early["landing"]["moving"])
+        self.assertEqual(early["landing"]["queued"], 2)
+        self.assertEqual(early["landing"]["realX"], 6)
+        self.assertEqual(early["landing"]["realY"], 5)
+        self.assertEqual(early["landing"]["sprite"], still)
+        self.assertEqual(early["apply"]["facing"], 2)
+        self.assertEqual(early["apply"]["queued"], 0)
+        self.assertEqual(early["apply"]["realX"], 6)
+        self.assertEqual(early["apply"]["dx"], 0)
+        self.assertEqual(early["apply"]["dy"], 0.0625)
+        self.assertEqual(early["apply"]["sprite"], still)
+
+        late = awkward["turn"]["late"]
+        self.assertTrue(late["pressedWithOneFrameLeft"])
+        self.assertEqual(late["oldFacingFrames"], 1)
+        self.assertEqual(late["continuedOnOldAxis"], 1)
+        self.assertEqual(late["zeroMotionFrames"], 0)
+        self.assertEqual(late["landing"]["sprite"], still)
+        self.assertEqual(late["apply"]["facing"], 2)
+        self.assertEqual(late["apply"]["sprite"], still)
+
+        idle = awkward["turn"]["idle"]
+        self.assertTrue(idle["changedOnFirstFrame"])
+        self.assertEqual(idle["dx"], 0)
+        self.assertEqual(idle["dy"], 0.0625)
+        self.assertEqual(idle["sprite"], still)
+
+        both = awkward["diagonal"]["bothHeld"]
+        self.assertEqual(both["tiles"], [0, 3])
+        self.assertEqual(both["frames"], 48)
+        self.assertEqual(both["simultaneousFrames"], 0)
+        self.assertEqual(both["facing"], 2)
+        self.assertEqual(both["input"], 2)
+        chord = awkward["diagonal"]["afterOneFrame"]
+        self.assertEqual(chord["simultaneousFrames"], 0)
+        self.assertEqual(chord["overshootTiles"], 1)
+        self.assertEqual(chord["realXWhenDownStarts"], 6)
+        self.assertEqual(chord["realYWhenDownStarts"], 5.0625)
+        self.assertEqual(chord["facing"], 2)
+        self.assertEqual(chord["sprite"], still)
+
+        slide = awkward["corner"]["slideFromStand"]
+        self.assertTrue(slide["movedOnFirstFrame"])
+        self.assertEqual(slide["dx"], 0.0625)
+        self.assertEqual(slide["dy"], 0)
+        self.assertEqual(slide["facing"], 6)
+        self.assertEqual(slide["input"], 8)
+        self.assertEqual(slide["tile"], [6, 5])
+        self.assertEqual(slide["sprite"], still)
+        wall = awkward["corner"]["wall"]
+        self.assertEqual(wall["facing"], 8)
+        self.assertEqual(wall["input"], 8)
+        self.assertEqual(wall["tiles"], [0, 0])
+        self.assertEqual(wall["zeroMotionFrames"], 8)
+        self.assertEqual(wall["sprite"], still)
+        side = awkward["corner"]["sideAfterWall"]
+        self.assertEqual(side["stuckFacing"], 8)
+        self.assertEqual(side["stuckDelta"], 0)
+        self.assertTrue(side["movedOnPressFrame"])
+        self.assertEqual(side["dx"], 0.0625)
+        self.assertEqual(side["dy"], 0)
+        self.assertEqual(side["facing"], 6)
+        self.assertEqual(side["input"], 6)
+        opening = awkward["corner"]["opening"]
+        self.assertEqual(opening["steps"], [
+            {"tile": [6, 5], "facing": 6, "input": 8},
+            {"tile": [7, 5], "facing": 6, "input": 8},
+            {"tile": [7, 4], "facing": 8, "input": 8},
+        ])
+        self.assertEqual(opening["frames"], 48)
+        self.assertEqual(opening["zeroMotionFrames"], 0)
+        self.assertEqual(opening["simultaneousFrames"], 0)
+        self.assertEqual(opening["framesAfterOpeningUntilUp"], 1)
+        self.assertFalse(opening["overshot"])
+
+        guard = awkward["guardPose"]
+        self.assertTrue(guard["guarding"])
+        self.assertFalse(guard["moved"])
+        self.assertEqual(guard["facing"], 6)
+        self.assertEqual(guard["sprite"], still)
 
 
 if __name__ == "__main__":
