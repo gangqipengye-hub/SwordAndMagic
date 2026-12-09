@@ -2,7 +2,7 @@
 // SimpleQuestTracker.js
 //=============================================================================
 /*:
- * @plugindesc v1.0.2 公会委托追踪 HUD 与菜单委托板（基于开关与变量自动驱动）
+ * @plugindesc v1.0.3 公会委托追踪 HUD 与菜单委托板（基于开关与变量自动驱动）
  * @author RPG Maker MV 1.6.3 专家
  *
  * @param HudWidth
@@ -233,19 +233,25 @@
             getProgressInfo: function() {
                 var mapId = $gameMap ? $gameMap.mapId() : 0;
                 var result = $gameVariables.value(11);
-                if (mapId === 12) {
+                var routeDone = $gameSwitches.value(79);
+                var hearing = $gameSwitches.value(80) || $gameSwitches.value(81) || $gameSwitches.value(82);
+                if (!routeDone && (mapId === 12 || (result === 1 && hearing))) {
                     var cleared = Number($gameSwitches.value(81)) + Number($gameSwitches.value(82));
                     return { text: cleared === 2 ? '经公验铜门进入回廊' :
                         $gameSwitches.value(80) ? '击退守档卫兵 (' + cleared + '/2)' : '到正门公验台递交回执', ready: false };
                 }
-                if (mapId === 13) {
-                    return { text: $gameSwitches.value(83) ? '改向过东桥，查检修盖板' :
-                        '改向过西桥，打开检修插销', ready: false };
+                var flow = $gameVariables.value(12);
+                var bolt = $gameSwitches.value(83);
+                if (!routeDone && (mapId === 13 || (result === 2 && (bolt || flow !== 0)))) {
+                    if (!bolt) {
+                        return { text: flow === 1 ? '到西室打开检修插销' : '引水向东，抬起西桥', ready: false };
+                    }
+                    return { text: flow === 2 ? '过东桥，打开检修盖板' : '引水向西，抬起东桥', ready: false };
                 }
-                if (mapId === 7 && $gameSwitches.value(78) && !$gameSwitches.value(79)) {
+                if ($gameSwitches.value(78) && !routeDone) {
                     return { text: result === 1 ? '去古道西门参加公验' : '去古道西门找检修支渠', ready: false };
                 }
-                if (mapId === 8 && $gameSwitches.value(79) && result === 1 && !$gameSwitches.value(84)) {
+                if (mapId === 8 && routeDone && result === 1 && !$gameSwitches.value(84)) {
                     return { text: '可拉动公验检修柄停用地刺', ready: false };
                 }
                 var doorA = ($gameSwitches && $gameSwitches.value(46) && $gameSwitches.value(47)) ? 1 : 0;
@@ -309,7 +315,10 @@
                     return { text: '带着证词回公会找米拉', ready: true };
                 }
                 if (!$gameSwitches.value(73)) {
-                    return { text: '到旧引水所打开检修门', ready: false };
+                    return {
+                        text: $gameSwitches.value(72) ? '关闭东阀，打开检修门' : '打开西阀，放走管内压力',
+                        ready: false
+                    };
                 }
                 var clues = Number($gameSwitches.value(74)) + Number($gameSwitches.value(75)) +
                     Number($gameSwitches.value(76));
@@ -352,7 +361,7 @@
             description: '查阅北堤接运坡或三站联络亭的记录，找到那晚的三副担架，向医师秦禾核对经过。',
             getProgressInfo: function() {
                 if ($gameSwitches.value(93)) return { text: '北堤医棚已归档', ready: true };
-                if ($gameMap.mapId() === 18) return { text: '向医师秦禾核对当夜记录', ready: true };
+                if ($gameMap && $gameMap.mapId() === 18) return { text: '向医师秦禾核对当夜记录', ready: true };
                 if ($gameVariables.value(11) === 1) {
                     var task = $gameSwitches.value(95) ? '去高台门找医师秦禾' :
                         $gameSwitches.value(94) ? '推着担架上高台格' : '把空担架推到中转格';
@@ -376,10 +385,9 @@
             description: '追查高台药车的放行记录，向岑望核对「人员已清」的笔迹和用途。',
             getProgressInfo: function() {
                 if ($gameSwitches.value(101)) return { text: '夜签补写已归档', ready: true };
-                if ($gameMap.mapId() === 21) {
-                    var readOrder = $gameSwitches.value(107);
-                    return { text: readOrder ? '向岑望核对补写经过' : '查右桌的高台补药签', ready: readOrder };
-                }
+                if ($gameSwitches.value(107)) return { text: '向岑望核对补写经过', ready: true };
+                var mapId = $gameMap ? $gameMap.mapId() : 0;
+                if (mapId === 21) return { text: '查右桌的高台补药签', ready: false };
                 if ($gameVariables.value(11) === 1) {
                     if ($gameSwitches.value(102)) return { text: '带校样从北门进值房', ready: false };
                     var filled = [22, 23, 24, 25].filter(function(id) { return $gameVariables.value(id) > 0; }).length;
@@ -404,13 +412,19 @@
             description: '循第二趟药车的放行单追查单桥临规，向沈栖核对临规和续签的来历。',
             getProgressInfo: function() {
                 if ($gameSwitches.value(109)) return { text: '单桥临规已归档', ready: true };
-                if ($gameMap.mapId() === 24) {
-                    var readRule = $gameSwitches.value(118);
-                    return { text: readRule ? '向沈栖核对旧规' : '去右桌读夜规续签单', ready: readRule };
-                }
+                if ($gameSwitches.value(118)) return { text: '向沈栖核对旧规', ready: true };
+                var mapId = $gameMap ? $gameMap.mapId() : 0;
+                if (mapId === 24) return { text: '去右桌读夜规续签单', ready: false };
                 if ($gameVariables.value(11) === 1) {
                     if ($gameSwitches.value(113)) return { text: '带试行记录进值房', ready: false };
-                    if ($gameVariables.value(26) !== 2) return { text: '调检修车进北侧避让湾', ready: false };
+                    var pos = $gameVariables.value(26);
+                    if (pos === 1) return { text: '把检修车退回轨岔', ready: false };
+                    if (pos !== 2) {
+                        return {
+                            text: $gameSwitches.value(110) ? '调检修车进北侧避让湾' : '把轨岔拨向北侧避让湾',
+                            ready: false
+                        };
+                    }
                     if (!$gameSwitches.value(111)) return { text: '试旧闸，留下拒放记录', ready: false };
                     return { text: $gameSwitches.value(112) ? '用桥牌放行药车' : '在凭据夹换用桥牌', ready: false };
                 }
@@ -1005,4 +1019,13 @@
         }
         this._listWindow.activate();
     };
+
+    if (typeof globalThis !== 'undefined' && globalThis.__SIMPLE_QUEST_TRACKER_TEST__) {
+        globalThis.__SIMPLE_QUEST_TRACKER_TEST__ = {
+            QUEST_DATABASE: QUEST_DATABASE,
+            QuestManager: QuestManager,
+            Window_QuestHud: Window_QuestHud,
+            questDataRevision: function() { return _questDataRevision; }
+        };
+    }
 })();
