@@ -137,6 +137,7 @@
     // poseSpin is how far a spin has turned, as a fraction of its full arc.
     var IMPACT_SLASH = { hitstop: 4, shakeFrames: 8, shakeMag: 4, lunge: 1.45, poseAngle: 0 };
     var IMPACT_HEAVY = { hitstop: 6, shakeFrames: 10, shakeMag: 5, lunge: 1.7, poseAngle: 0.35 };
+    var IMPACT_FINISHER = { hitstop: 5, shakeFrames: 9, shakeMag: 5, lunge: 1.65, poseAngle: 0.2 };
     var IMPACT_SPIN = { hitstop: 7, shakeFrames: 11, shakeMag: 6, poseSpin: 0.25 };
     var IMPACT_PROJECTILE = { hitstop: 3, shakeFrames: 5, shakeMag: 3 };
     var IMPACT_BLOCK = { hitstop: 2, shakeFrames: 5, shakeMag: 2 };
@@ -146,6 +147,13 @@
     var SHIELD_KICK_PIXELS = 7;
     var HERO_HURT_RECOIL_FRAMES = 6;
     var HERO_HURT_RECOIL_PIXELS = 10;
+    var IMPACT_REFLECTED = { hitstop: 5, shakeFrames: 9, shakeMag: 5 };
+    var SWING_BEATS = [
+        { life: 13, pitch: 108, lungeScale: 1.00, swingDir: 1 },
+        { life: 11, pitch: 122, lungeScale: 1.12, swingDir: -1 },
+        { life: 15, pitch: 96, lungeScale: 1.25, swingDir: 1, finisher: true }
+    ];
+    var DODGE_SLASH = { life: 10, pitch: 128, lungeScale: 1.25, swingDir: 1 };
     // sin((frames / 8) * PI) is 1 here, so the body holds the extended hit instead of the windup.
     var LUNGE_CONTACT_FRAMES = 4;
     var HIT_RECOIL_FRAMES = 7;
@@ -883,6 +891,7 @@
         this._arpgGuardWasFixed = false;
         this._arpgCombo = 0;
         this._arpgComboTimer = 0;
+        this._arpgSwingBeat = 0;
         this._arpgHudDirty = true;
 
         if (typeof $gameScreen !== 'undefined' && $gameScreen && typeof $gameScreen.startTint === 'function') {
@@ -955,6 +964,7 @@
             this._arpgComboTimer--;
             if (this._arpgComboTimer === 0) {
                 this._arpgCombo = 0;
+                this._arpgSwingBeat = 0;
             }
         }
 
@@ -1391,13 +1401,14 @@
         this.spawnArpgSparks($gamePlayer._realX, $gamePlayer._realY, 8, ['#f4f7ff', '#ff3b5c'], 0.08);
     };
 
-    function slashLifeForAngle(maxLife, targetOffset) {
+    function slashLifeForAngle(maxLife, targetOffset, swingDir) {
+        var sdir = swingDir === -1 ? -1 : 1;
         var best = Math.max(1, maxLife - 1);
         var bestAbs = 99;
         for (var life = 1; life < maxLife; life++) {
             var progress = 1 - life / maxLife;
             var eased = 1 - Math.pow(1 - progress, 2.1);
-            var offset = -1.35 + eased * 2.65;
+            var offset = sdir * (-1.35 + eased * 2.65);
             var delta = Math.abs(offset - targetOffset);
             if (delta < bestAbs) {
                 bestAbs = delta;
@@ -1422,7 +1433,8 @@
         // A swing spawned this frame is still on its first pose. Park it on the hit.
         if (slash && slash.life === slash.maxLife) {
             if (typeof profile.poseAngle === 'number') {
-                slash.life = slashLifeForAngle(slash.maxLife, profile.poseAngle);
+                var sdir = slash.swingDir === -1 ? -1 : 1;
+                slash.life = slashLifeForAngle(slash.maxLife, profile.poseAngle * sdir, slash.swingDir);
             } else if (typeof profile.poseSpin === 'number') {
                 slash.life = Math.max(1, Math.min(slash.maxLife - 1, Math.round(slash.maxLife * (1 - profile.poseSpin))));
             }
@@ -1461,6 +1473,11 @@
         this._arpgHeroRecoilY = n.y;
     };
 
+    Game_Map.prototype.refundStrikeTempo = function() {
+        var refund = Math.min(this._arpgHitstop || 0, Math.max(0, this._arpgSwordCd - SWORD_BUFFER_FRAMES));
+        this._arpgSwordCd -= refund;
+    };
+
     Game_Map.prototype.applyArpgHitRecoil = function(ev, dx, dy) {
         var st = ev && ev._arpg;
         if (!st || st.dead) return;
@@ -1478,6 +1495,14 @@
         var actor = getHeroActor();
         if (!actor) return;
 
+        var isDodgeSlash = Boolean(typeof $gameTemp !== 'undefined' && $gameTemp && $gameTemp._arpgDodgeSlash);
+        if (typeof $gameTemp !== 'undefined' && $gameTemp) $gameTemp._arpgDodgeSlash = false;
+        var beatIdx = (this._arpgSwingBeat || 0) % SWING_BEATS.length;
+        var beat = isDodgeSlash ? DODGE_SLASH : SWING_BEATS[beatIdx];
+        if (!isDodgeSlash) {
+            this._arpgSwingBeat = (beatIdx + 1) % SWING_BEATS.length;
+        }
+
         this._arpgSwordCd = SWORD_COOLDOWN;
         var dir = $gamePlayer.direction();
         var v = dirVec(dir);
@@ -1485,13 +1510,14 @@
         var elemId = getWeaponElement(actor);
         var vis = getWeaponVisual(actor);
         var comboMult = 1 + Math.min(0.24, (this._arpgCombo || 0) * 0.02);
+        var finisherMult = beat.finisher ? 1.15 : 1;
 
         this._arpgLungeFrames = 8;
-        this._arpgLungeScale = 1;
+        this._arpgLungeScale = beat.lungeScale || 1;
         this._arpgLungeDir = dir;
         this._arpgStrikeRecover = 0;
 
-        AudioManager.playSe({ name: 'Slash1', pan: 0, pitch: 112, volume: 85 });
+        AudioManager.playSe({ name: 'Slash1', pan: 0, pitch: beat.pitch || 112, volume: 85 });
         if (elemId === 2) AudioManager.playSe({ name: 'Fire1', pan: 0, pitch: 120, volume: 65 });
         if (elemId === 4) AudioManager.playSe({ name: 'Thunder2', pan: 0, pitch: 120, volume: 65 });
 
@@ -1501,14 +1527,15 @@
             x: $gamePlayer._realX + v.x * 0.45,
             y: $gamePlayer._realY + v.y * 0.45,
             dir: dir,
+            swingDir: beat.swingDir || 1,
             color: vis.rim,
             core: vis.core,
             sheet: vis.sheet,
             row: vis.row,
             col: vis.col,
             scale: vis.scale,
-            life: 13,
-            maxLife: 13
+            life: beat.life,
+            maxLife: beat.life
         });
 
         this.spawnArpgSparks($gamePlayer._realX + v.x * 0.65, $gamePlayer._realY + v.y * 0.65, 4, [vis.rim, vis.core], 0.06, baseAng, 1.4);
@@ -1541,7 +1568,7 @@
             var dot = dist > 0.01 ? ((dx * v.x + dy * v.y) / dist) : 1;
             if (dist <= 1.55 && (dot >= -0.15 || dist <= 0.85)) {
                 var rate = getEnemyElementRate(ev._arpg.db, elemId);
-                var raw = Math.max(1, (actor.atk * 2.4 - ev._arpg.def * 0.85) * rate * comboMult * (0.95 + Math.random() * 0.1));
+                var raw = Math.max(1, (actor.atk * 2.4 - ev._arpg.def * 0.85) * rate * comboMult * finisherMult * (0.95 + Math.random() * 0.1));
                 var dmg = Math.round(raw);
                 if (rate > 1.05 || ev._arpg.isBoss) heavyHit = true;
                 this.registerArpgComboHit();
@@ -1553,7 +1580,10 @@
             }
         }
 
-        if (hitCount > 0) this.applyArpgStrikeImpact(heavyHit ? IMPACT_HEAVY : IMPACT_SLASH);
+        if (hitCount > 0) {
+            this.applyArpgStrikeImpact(heavyHit ? IMPACT_HEAVY : (beat.finisher ? IMPACT_FINISHER : IMPACT_SLASH));
+            this.refundStrikeTempo();
+        }
 
         if (actor.hp >= actor.mhp) {
             AudioManager.playSe({ name: 'Wind4', pan: 0, pitch: 120, volume: 60 });
@@ -1722,27 +1752,33 @@
         var elemId = proj.elemId || 1;
         var rate = getEnemyElementRate(ev._arpg.db, elemId);
         var dmg = 0;
+        var len = Math.hypot(proj.vx, proj.vy) || 1;
 
         this.registerArpgComboHit();
-        if (proj.kind !== 'reflected') {
-            this.applyArpgStrikeImpact(IMPACT_PROJECTILE);
-            this.applyArpgHitRecoil(ev, proj.vx, proj.vy);
-        }
-
         if (proj.kind === 'reflected') {
+            this.applyArpgStrikeImpact(IMPACT_REFLECTED);
+            this.applyArpgHitRecoil(ev, proj.vx, proj.vy);
             dmg = Math.max(25, Math.round((proj.power || 20) * 2.2));
             this.damageArpgEnemy(ev, dmg, 'weak', elemId);
+            this.knockbackArpgEnemy(ev, proj.vx / len, proj.vy / len);
+            this.spawnShockwaveRing(ev._realX, ev._realY, 1.4, '#66eeff');
+            this.spawnArpgSparks(ev._realX, ev._realY, 14, ['#ffd700', '#66eeff', '#ffffff'], 0.14);
             return;
         }
+
+        this.applyArpgStrikeImpact(IMPACT_PROJECTILE);
+        this.applyArpgHitRecoil(ev, proj.vx, proj.vy);
 
         if (proj.kind === 'beam') {
             dmg = Math.max(1, Math.round((actor.atk * 2.4 - ev._arpg.def * 0.85) * rate * (proj.mult || 0.72)));
             this.damageArpgEnemy(ev, dmg, rate > 1.05 ? 'weak' : (rate < 0.95 ? 'resist' : 'normal'), elemId);
+            this.spawnArpgSparks(ev._realX, ev._realY, 10, [proj.color || '#ffffff', proj.core || '#ffffff', '#ffd700'], 0.13);
             return;
         }
 
         dmg = Math.max(1, Math.round((actor.mat * 3.4 - ev._arpg.mdf * 1.1) * rate * (0.95 + Math.random() * 0.1)));
         this.damageArpgEnemy(ev, dmg, rate > 1.05 ? 'weak' : (rate < 0.95 ? 'resist' : 'normal'), elemId);
+        this.spawnArpgSparks(ev._realX, ev._realY, 10, [proj.color || '#ffffff', '#ffffff'], 0.12);
 
         if (ev.isArpgEnemy()) {
             if (proj.spellId === 15 && Math.random() < 0.45) {
@@ -1762,11 +1798,12 @@
                 var o = others[k];
                 var r2 = getEnemyElementRate(o._arpg.db, 4);
                 var d2 = Math.max(1, Math.round((actor.mat * 2.5 - o._arpg.mdf * 1.0) * r2));
+                this.applyArpgHitRecoil(o, o._realX - ev._realX, o._realY - ev._realY);
                 this.damageArpgEnemy(o, d2, r2 > 1.05 ? 'weak' : 'normal', 4);
+                this.spawnArpgSparks(o._realX, o._realY, 8, ['#ffee44', '#ffffff'], 0.11);
             }
         }
 
-        var len = Math.hypot(proj.vx, proj.vy) || 1;
         this.knockbackArpgEnemy(ev, proj.vx / len, proj.vy / len);
     };
 
@@ -1873,6 +1910,7 @@
         if (!st || st.dead) return;
         st.hp = Math.max(0, st.hp - dmg);
         st.hurtFlash = 14;
+        st.hurtKind = flag || 'normal';
 
         // 战术连击木桩结算：累计连击或伤害解锁Switch 31并赠木桩破限徽章！
         if (st.isDummy) {
@@ -2353,6 +2391,7 @@
         if ($gameTemp) {
             $gameTemp._arpgQueuedSword = null;
             $gameTemp._arpgSwordChargeButton = null;
+            $gameTemp._arpgDodgeSlash = false;
         }
         if ($gameMap) $gameMap._arpgChargeFrames = 0;
     }
@@ -2360,6 +2399,7 @@
     function queueHeroSword(button) {
         if ($gameMap._arpgDashFrames > 0 || $gameMap._arpgSwordCd <= SWORD_BUFFER_FRAMES) {
             if ($gameTemp._arpgQueuedSword !== 'spin') $gameTemp._arpgQueuedSword = 'slash';
+            if ($gameMap._arpgDashFrames > 0) $gameTemp._arpgDodgeSlash = true;
         }
         if (Input.isPressed(button)) {
             $gameTemp._arpgSwordChargeButton = button;
@@ -2389,6 +2429,7 @@
         if (attack === 'slash' && $gameMap._arpgSwordCd > 0) return;
         $gameTemp._arpgQueuedSword = null;
         if (attack === 'spin') {
+            $gameTemp._arpgDodgeSlash = false;
             $gameMap.performHeroSpinAttack();
         } else {
             // The next walking turn can aim a strike before the current stride settles.
@@ -2717,9 +2758,15 @@
                 this._arpgSquash = false;
             }
             if (st.hurtFlash > 0) {
-                var flashSolid = st.hurtFlash > 8;
-                var flashOn = Math.floor(st.hurtFlash / 2) % 2 === 0;
-                this.setBlendColor([255, 255, 255, flashSolid ? 255 : (flashOn ? 240 : 36)]);
+                if (st.hurtFlash > 8) {
+                    this.setBlendColor([255, 255, 255, 255]);
+                } else {
+                    var flashAlpha = (Math.floor(st.hurtFlash / 2) % 2 === 0) ? 240 : 36;
+                    var flashRgb = st.hurtKind === 'weak' ? [255, 214, 70]
+                        : (st.hurtKind === 'resist' ? [150, 186, 255]
+                        : (st.hurtKind === 'burn' ? [255, 120, 40] : [255, 255, 255]));
+                    this.setBlendColor([flashRgb[0], flashRgb[1], flashRgb[2], flashAlpha]);
+                }
             } else if (st.stunTimer > 0) {
                 this.setBlendColor([100, 220, 255, (Math.floor(st.stunTimer / 3) % 2 === 0) ? 180 : 60]);
             } else if (st.chargingTimer > 0) {
@@ -2913,18 +2960,27 @@
             ctx.lineWidth = Math.max(2, 6 * (1 - progress));
             ctx.stroke();
         } else {
-            var startA = baseAng - 1.35;
-            var tailA = Math.max(startA, curTheta - 1.45);
+            var sdir = sl.swingDir === -1 ? -1 : 1;
+            var startA = baseAng - 1.35 * sdir;
+            var tailA = sdir === -1
+                ? Math.min(startA, curTheta + 1.45)
+                : Math.max(startA, curTheta - 1.45);
+            var coreTail = sdir === -1
+                ? Math.min(startA, curTheta + 1.0)
+                : Math.max(startA, curTheta - 1.0);
+            var ccw = tailA > curTheta;
+            var coreCcw = coreTail > curTheta;
+
             ctx.beginPath();
-            ctx.arc(0, 0, 42, tailA, curTheta, false);
-            ctx.arc(0, 0, 29, curTheta, tailA, true);
+            ctx.arc(0, 0, 42, tailA, curTheta, ccw);
+            ctx.arc(0, 0, 29, curTheta, tailA, !ccw);
             ctx.closePath();
             ctx.fillStyle = sl.color || '#ff3b5c';
             ctx.fill();
 
             ctx.beginPath();
-            ctx.arc(0, 0, 40, Math.max(startA, curTheta - 1.0), curTheta, false);
-            ctx.arc(0, 0, 35, curTheta, Math.max(startA, curTheta - 1.0), true);
+            ctx.arc(0, 0, 40, coreTail, curTheta, coreCcw);
+            ctx.arc(0, 0, 35, curTheta, coreTail, !coreCcw);
             ctx.closePath();
             ctx.fillStyle = sl.core || '#ffffff';
             ctx.fill();
@@ -3278,9 +3334,10 @@
             var p = 1 - sl.life / sl.maxLife;
             var eased = 1 - Math.pow(1 - p, 2.1);
             var baseAng = dirAngle(sl.dir);
+            var sdir = sl.swingDir === -1 ? -1 : 1;
             var curTheta = sl.kind === 'spin'
                 ? (baseAng + p * Math.PI * 2.5)
-                : (baseAng - 1.35 + eased * 2.65);
+                : (baseAng + sdir * (-1.35 + eased * 2.65));
             var v = dirVec(sl.dir);
 
             this.drawTaperedSlashArc(this._arpgSlashSprite.bitmap, baseAng, curTheta, sl, p);
