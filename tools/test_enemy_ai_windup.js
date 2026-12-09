@@ -292,9 +292,9 @@ run('player walk, dodge, hitstop and shield helpers stay put', function() {
     const dash = Game_Map.prototype.performHeroDash.toString();
     assert(dash.indexOf('_arpgDashCd = 34') !== -1, 'dash cooldown changed');
     const sword = Game_Map.prototype.performHeroSwordAttack.toString();
-    assert(sword.indexOf('heavyHit ? IMPACT_HEAVY : IMPACT_SLASH') !== -1, 'player hitstop changed');
+    assert(sword.indexOf('IMPACT_HEAVY') !== -1 && sword.indexOf('IMPACT_FINISHER') !== -1 && sword.indexOf('IMPACT_SLASH') !== -1, 'player hitstop changed');
     const hurt = Game_Map.prototype.hurtHeroByEnemy.toString();
-    assert(hurt.indexOf('_arpgHitstop = 3') !== -1 && hurt.indexOf('stunTimer = 50') !== -1, 'parry changed');
+    assert(hurt.indexOf('IMPACT_PARRY') !== -1 && hurt.indexOf('stunTimer = 50') !== -1, 'parry changed');
     const guard = Game_Map.prototype.isHeroBlockingSource.toString();
     assert(guard.indexOf('dot >= -0.2') !== -1, 'shield arc changed');
 });
