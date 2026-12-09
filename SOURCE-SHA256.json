@@ -47,5 +47,8 @@
   "tools/test_first_ferry.py": "dc26333555eda72b051d6dfe3da265f36c302113099d22adf2093f08ca570715",
   "剧本-第一班渡船.md": "097ee88bd79260d46c4e2333f54a28f8603e725809db406f5b4839261361d588",
   "tools/ferry_cutscenes.py": "0e95835a854b73eede8efabf569aae44cfd1a32d0de28e9d930a4c05f62a7ee8",
-  "过场分镜-最后一个过桥的人.md": "9e01ef947cede9c2d253a111390e2ec791cb84863ea6bb7b08ab2ccf22f3b41d"
+  "过场分镜-最后一个过桥的人.md": "9e01ef947cede9c2d253a111390e2ec791cb84863ea6bb7b08ab2ccf22f3b41d",
+  "剧本-第二只手.md": "125298ff08df6297af42d0eef1b0136ad650ebf37c5f55b7b97f07c15e4b9b7c",
+  "tools/build_second_hand.py": "a4b44e2fa95ee70b717be311f1b86ff1bad587ebe8a7a37ee5d8a9d730781a39",
+  "tools/test_second_hand.py": "30158874a23cf836b7f86ce7a68d904c6c28b91a763f1fe14d8384243f054b1a"
 }
