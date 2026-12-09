@@ -36,5 +36,16 @@
   "tools/playtest_corner_walk.py": "97b9aa5367eb004a145a075a0c553fcf61db6dd59eae2d1a26dc3cba8864d41c",
   "tools/playtest_dodge_transitions.py": "f8eb735b935d2e6d4565d5a6dbc25ef073b90aee0474717269994a2ebf971825",
   "tools/playtest_combat_landing.py": "1c8547e4afb5ad5d397957ee93211ffd76324282177ebb7377529f4cc29bb400",
-  "tools/playtest_mine_boss.py": "5df7a37cce116486896740ef41185ccc70922bf761bab3c36344370d7681575b"
+  "tools/playtest_mine_boss.py": "5df7a37cce116486896740ef41185ccc70922bf761bab3c36344370d7681575b",
+  "tools/build_watch_chapter.py": "71a0a9ab67f98cf42ca8ef427990c45cc741f3998c76e7a30f62011e619358e9",
+  "tools/test_watch_chapter.py": "762c4a856be86a483160896eb7dd1d86839aa24dd4edcce7a112c4e57016e339",
+  "tools/playtest_watch_chapter.py": "5df0d830852259e90f91471b74f87f7aa8a3bca359655ddd89b5e926cae5fde0",
+  "剧本-雨夜空牌.md": "e0a475d0b65dc91a1ce492c65bbbb50fff01a930df0814a964607cbf8c9d8c3a",
+  "tools/package_watch_chapter.py": "f26ef2155569f8ed9c4ca2a4672dfbc5d9f27c6f43a3001e40ffb50826b94511",
+  "tools/test_package_watch_chapter.py": "cc0ae7f52b4674f2f842981244a90604db18f5fe792d27c5937b361aa6664378",
+  "tools/build_first_ferry.py": "2940c94d2c863ec19cc3b489b774d5c88e82292c2a0ac3e6563e34191005f31f",
+  "tools/test_first_ferry.py": "dc26333555eda72b051d6dfe3da265f36c302113099d22adf2093f08ca570715",
+  "剧本-第一班渡船.md": "097ee88bd79260d46c4e2333f54a28f8603e725809db406f5b4839261361d588",
+  "tools/ferry_cutscenes.py": "0e95835a854b73eede8efabf569aae44cfd1a32d0de28e9d930a4c05f62a7ee8",
+  "过场分镜-最后一个过桥的人.md": "9e01ef947cede9c2d253a111390e2ec791cb84863ea6bb7b08ab2ccf22f3b41d"
 }
