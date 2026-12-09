@@ -1998,6 +1998,15 @@
         return direction;
     }
 
+    function stepAlongWall(player, heading) {
+        var slide = walkAlongWall(player, heading);
+        player.executeMove(slide);
+        // The slide is the other held key, so the corner still lets the player through.
+        // Facing stays on the latest key. That key is still aimed at the wall until the
+        // opening itself is the step, and the slide does not become a change of mind.
+        if (slide !== heading) player.setDirection(heading);
+    }
+
     function isDodgeHeld() {
         return heldShiftKeys.length > 0 || Input.isPressed('shift');
     }
@@ -2144,7 +2153,7 @@
         $gameTemp._arpgTurnDirection = 0;
         if (nextDirection) {
             $gameTemp.clearDestination();
-            this.executeMove(walkAlongWall(this, nextDirection));
+            stepAlongWall(this, nextDirection);
             return;
         }
         _Game_Player_moveByInput.call(this);

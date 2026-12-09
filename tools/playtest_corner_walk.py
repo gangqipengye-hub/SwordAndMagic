@@ -1,4 +1,8 @@
-"""Check held turns around map corners and collisions in the running MV game."""
+"""Check held turns around map corners and collisions in the running MV game.
+
+A held side still slides along the wall. Facing stays on the later key, which
+points at the wall, until the opening itself is the step.
+"""
 
 import argparse
 from pathlib import Path
@@ -86,6 +90,9 @@ FIELD_TRIAL = r"""() => {
         if (turn) [nx, ny] = next(nx, ny, turn);
         return [nx - x, ny - y, turn || move];
     }
+    function slideFacing(step, facing) {
+        return [step[0], step[1], facing];
+    }
 
     ConfigManager.alwaysDash = false;
     const stepFrames = tileFrames();
@@ -127,11 +134,11 @@ FIELD_TRIAL = r"""() => {
     return {
         slide, around, single, reversal, recentLateral, solidEvent,
         targets: {
-            slide: stepResult(corner, corner[3]),
+            slide: slideFacing(stepResult(corner, corner[3]), corner[2]),
             around: stepResult(corner, corner[3], corner[2]),
             single: blocked(corner),
             reversal: blocked(opposite),
-            recentLateral: stepResult(twoSides, twoSides[3]),
+            recentLateral: slideFacing(stepResult(twoSides, twoSides[3]), twoSides[2]),
             solidEvent: blocked(obstacle)
         }
     };

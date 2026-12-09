@@ -77,7 +77,7 @@ MINE_TRIAL = r"""() => {
     key(keyCodes[8],false);
     return {map:map.mapId(), corner, blocked, slide, exit, hp:hero.hp,
             lateralDodge, blockedDodge, stairsPending:p.isTransferring(), stairsMap:p.newMapId(),
-            expectedSlide:[nx(x,side),ny(y,side),side],
+            expectedSlide:[nx(x,side),ny(y,side),turn],
             expectedExit:[nx(nx(x,side),turn),ny(ny(y,side),turn),turn]};
 }"""
 

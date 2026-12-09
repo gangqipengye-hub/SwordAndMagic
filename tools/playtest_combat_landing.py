@@ -249,7 +249,7 @@ def assert_fixed(result):
     assert charge["charging"] >= 26, result
     assert [hit["kind"] for hit in charge["attacks"]] == ["normal", "spin"], result
     assert charge["attacks"][1]["hurt"] > charge["attacks"][0]["hurt"], result
-    assert result["pursuit"] == {"slide": [1, 0, 6], "cornerExit": [1, -1, 8], "enemyMoved": True}, result
+    assert result["pursuit"] == {"slide": [1, 0, 8], "cornerExit": [1, -1, 8], "enemyMoved": True}, result
     assert result["campfire"] == {"interacted": True, "attacks": 0}, result
 
 
