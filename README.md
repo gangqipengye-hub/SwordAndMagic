@@ -33,7 +33,7 @@ v4.9.9 会在敌人的攻击结算前处理当帧的举盾和闪避。玩家同�
 
 ## 验证
 
-故事逻辑测试可直接运行 `python tools/test_river_replies.py` 和 `python tools/test_story_hooks.py`。移动与战斗输入的离线回归运行 `python tools/test_action_invariants.py`（需要 Node，不需要 RPG Maker 编辑器）。浏览器试玩测试需要 Python Playwright 和 Microsoft Edge。下列命令接受本地工程的 `game/` 或打包游戏的 `www/` 目录。
+故事逻辑测试可直接运行 `python tools/test_river_replies.py` 和 `python tools/test_story_hooks.py`。移动与战斗输入的离线回归运行 `python tools/test_action_invariants.py`（需要 Node，不需要 RPG Maker 编辑器）。步行每格帧数，以及一刀命中后的顿帧、震屏和击退，运行 `python tools/test_action_feel.py`。只打印测量值可运行 `node tools/measure_action_feel.js`；把另一份 `ZeldaActionRPG.js` 的路径传给该脚本即可比较，不必改插件。浏览器试玩测试需要 Python Playwright 和 Microsoft Edge。下列命令接受本地工程的 `game/` 或打包游戏的 `www/` 目录。
 
 ```text
 python tools/playtest_action_feel.py path-to-game-or-www
