@@ -1,0 +1,52 @@
+# tests runs the commands that do not need a local RPG Maker MV project.
+# core-plugin-overlap fails this pull request when its diff edits
+# game/js/plugins/ZeldaActionRPG.js and another open pull request also edits it.
+# The job can list those pull requests. It does not change their check results.
+# pr-verification reads the pull request body. It requires a table of commands
+# and results, and it cannot tell whether those commands were really executed.
+
+name: Verify
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Story logic tests
+        run: python3 tools/test_river_replies.py
+      - name: Release verifier self-test
+        run: python3 tools/verify_mv_release.py --self-test
+      - name: Core plugin overlap self-test
+        run: python3 tools/check_core_plugin_overlap.py --self-test
+      - name: Verification record self-test
+        run: python3 tools/check_pr_verification.py --self-test
+
+  core-plugin-overlap:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fail overlapping edits to ZeldaActionRPG.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/check_core_plugin_overlap.py --github-event "$GITHUB_EVENT_PATH"
+
+  pr-verification:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require recorded command results
+        run: python3 tools/check_pr_verification.py --github-event "$GITHUB_EVENT_PATH"
