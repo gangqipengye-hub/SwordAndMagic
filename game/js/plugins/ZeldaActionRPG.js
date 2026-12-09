@@ -121,6 +121,12 @@
     // Speed 4 used to cross a tile in 16 frames. Other authored speeds keep the same ratio.
     var HERO_WALK_FRAMES = 24;
     var HERO_WALK_SLOWDOWN = Math.log(HERO_WALK_FRAMES / 16) / Math.LN2;
+    // Sideways input no longer waits out the rest of a 24-frame tile.
+    // Within the first 6 frames the step is given back, so a direction pressed one
+    // frame late does not donate a whole extra tile. After that, the current tile
+    // was already collision-checked and is finished in at most 6 equal frames.
+    // Cutting the corner would leave the body off the grid or walk a blocked diagonal.
+    var TURN_COMMIT_FRAMES = 6;
     // Shield-walk stays this far below the slowed pace. Speed 4 used to guard at 3.2.
     var HERO_GUARD_SLOWDOWN = 0.8;
     var DASH_MOVE_SPEED = 6;
@@ -1978,6 +1984,99 @@
         return heldDirections[heldDirections.length - 1] || _Game_Player_getInputDirection.call(this);
     };
 
+    function reverseDirection(direction) {
+        return 10 - direction;
+    }
+
+    function clearStridePlan(character) {
+        character._arpgTurnCommit = null;
+        character._arpgStrideSteer = null;
+    }
+
+    function setLogicalTile(character, x, y) {
+        character._x = x;
+        character._y = y;
+    }
+
+    function strideAxes(character) {
+        var dx = Math.abs($gameMap.deltaX(character.x, character._realX));
+        var dy = Math.abs($gameMap.deltaY(character.y, character._realY));
+        return { dx: dx, dy: dy, remain: dx + dy, straight: dx < 1e-8 || dy < 1e-8 };
+    }
+
+    function framesToCover(distance, step) {
+        if (!(step > 0)) return 0;
+        var left = distance;
+        var frames = 0;
+        while (left > 1e-12 && frames < 80) {
+            left -= step;
+            frames++;
+        }
+        return frames;
+    }
+
+    function traveledOnStride(character) {
+        var stride = strideDirection(character);
+        if (!stride) return 0;
+        var back = reverseDirection(stride);
+        var originX = $gameMap.roundXWithDirection(character.x, back);
+        var originY = $gameMap.roundYWithDirection(character.y, back);
+        return Math.abs($gameMap.deltaX(character._realX, originX)) +
+            Math.abs($gameMap.deltaY(character._realY, originY));
+    }
+
+    // Point the current step at the tile it left. moveStraight would also shove
+    // _realX by a full tile, which pops the sprite; the real position stays put.
+    function retargetToOrigin(character) {
+        var stride = strideDirection(character);
+        var axes = strideAxes(character);
+        if (!stride || !axes.straight) return false;
+        var back = reverseDirection(stride);
+        if (!character.canPass(character.x, character.y, back)) return false;
+        setLogicalTile(character,
+            $gameMap.roundXWithDirection(character.x, back),
+            $gameMap.roundYWithDirection(character.y, back));
+        return true;
+    }
+
+    function steerCurrentStride(character) {
+        var queued = $gameTemp._arpgTurnDirection;
+        if (!queued || !strideAxes(character).straight) return;
+        var stride = strideDirection(character);
+        if (!stride || queued === stride) return;
+        var back = reverseDirection(stride);
+        if (queued === back) {
+            if (retargetToOrigin(character)) {
+                character.setDirection(back);
+                $gameTemp._arpgTurnDirection = 0;
+                character._arpgTurnCommit = null;
+                character._arpgStrideSteer = 'return';
+            }
+            return;
+        }
+        if (character._arpgStrideSteer) return;
+        var step = character.distancePerFrame();
+        var traveled = traveledOnStride(character);
+        var walked = step > 0 ? Math.round(traveled / step) : 0;
+        if (walked >= 1 && walked <= TURN_COMMIT_FRAMES && retargetToOrigin(character)) {
+            character.setDirection(queued);
+            character._arpgTurnCommit = null;
+            character._arpgStrideSteer = 'return';
+            return;
+        }
+        var remain = strideAxes(character).remain;
+        var natural = framesToCover(remain, step);
+        if (natural > TURN_COMMIT_FRAMES && remain > step) {
+            character._arpgTurnCommit = {
+                framesLeft: TURN_COMMIT_FRAMES,
+                step: remain / TURN_COMMIT_FRAMES
+            };
+            character._arpgStrideSteer = 'commit';
+        } else {
+            character._arpgStrideSteer = 'natural';
+        }
+    }
+
     function walkAlongWall(player, direction) {
         if (heldDirections.length < 2 || heldDirections.indexOf(direction) === -1 || player.isThrough() ||
                 player.isDebugThrough() || player.isMapPassable(player.x, player.y, direction)) {
@@ -2062,6 +2161,7 @@
         $gameTemp._arpgKeyboardPressId = keyboardPressId;
         $gameTemp._arpgTurnDirection = 0;
         $gameTemp._arpgQueuedDash = 0;
+        clearStridePlan($gamePlayer);
     };
 
     var _Game_Temp_setDestination = Game_Temp.prototype.setDestination;
@@ -2124,6 +2224,7 @@
             clearHeroSwordInput();
             $gameTemp._arpgSwordButtonDown = Input.isPressed('arpgAttack');
             $gameTemp._arpgTurnDirection = 0;
+            clearStridePlan(this);
             return _Game_Player_moveByInput.call(this);
         }
 
@@ -2136,10 +2237,14 @@
                 $gameTemp._arpgTurnDirection = pressedDirection === currentDirection ? 0 : pressedDirection;
             } else if ($gameTemp.isDestinationValid()) {
                 $gameTemp._arpgTurnDirection = 0;
+                clearStridePlan(this);
             }
+            // A roll stays on its committed tiles. Walking can fold back or shorten the tile.
+            if (!dodging && this.isMoving()) steerCurrentStride(this);
             return;
         }
 
+        clearStridePlan(this);
         var nextDirection = pressedDirection || ($gameTemp.isDestinationValid() ? 0 : $gameTemp._arpgTurnDirection) || direction;
         $gameTemp._arpgTurnDirection = 0;
         if (nextDirection) {
@@ -2167,6 +2272,38 @@
             $gameMap._arpgDashSteps = 0;
         }
     }
+
+    var _Game_Player_locate = Game_Player.prototype.locate || Game_CharacterBase.prototype.locate;
+    Game_Player.prototype.locate = function(x, y) {
+        _Game_Player_locate.call(this, x, y);
+        clearStridePlan(this);
+    };
+
+    // Finish a committed sideways tile in equal steps. The last step snaps onto
+    // the tile, so the landing is not a short hitch and a straight walk's
+    // extra float frame is left alone.
+    var _Game_CharacterBase_updateMove = Game_CharacterBase.prototype.updateMove;
+    Game_Player.prototype.updateMove = function() {
+        var commit = this._arpgTurnCommit;
+        if (!commit) {
+            _Game_CharacterBase_updateMove.call(this);
+            return;
+        }
+        var step = commit.step;
+        var remain = strideAxes(this).remain;
+        if (commit.framesLeft <= 1 || !(step > 0) || remain <= step) {
+            this._realX = this._x;
+            this._realY = this._y;
+            this._arpgTurnCommit = null;
+        } else {
+            if (this._x < this._realX) this._realX = Math.max(this._realX - step, this._x);
+            if (this._x > this._realX) this._realX = Math.min(this._realX + step, this._x);
+            if (this._y < this._realY) this._realY = Math.max(this._realY - step, this._y);
+            if (this._y > this._realY) this._realY = Math.min(this._realY + step, this._y);
+            commit.framesLeft--;
+        }
+        if (!this.isMoving() && this.refreshBushDepth) this.refreshBushDepth();
+    };
 
     var _Game_Player_realMoveSpeed = Game_Player.prototype.realMoveSpeed;
     Game_Player.prototype.realMoveSpeed = function() {

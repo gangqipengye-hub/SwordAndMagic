@@ -157,10 +157,13 @@ def measure(directory):
 
 
 def assert_fixed(result):
-    assert result["reversals"] == [[0, 0, 4], [1, 0, 6]] * 2, result
+    # A reverse pressed one frame into the tile folds back immediately, so the
+    # held reverse key spends the rest of that wait walking the other way.
+    assert result["reversals"] == [[-1, 0, 4], [0, 0, 6]] * 2, result
     assert result["cornerPriority"] == [[2, 6], [6, 2]], result
     assert result["aliasPriority"] == [2, 2, 6], result
-    assert result["earlyTurn"] == result["earlyTurnWithHeldKey"] == [1, 1, 2], result
+    # Down tapped one frame into a right step gives that step back, then steps down.
+    assert result["earlyTurn"] == result["earlyTurnWithHeldKey"] == [0, 1, 2], result
     assert result["cancelTurn"] == [1, 0, 6], result
     assert result["reverseDodge"] == [4, -1, 0, 4], result
 
