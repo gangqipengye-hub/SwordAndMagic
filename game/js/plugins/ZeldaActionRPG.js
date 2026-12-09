@@ -1303,6 +1303,39 @@
         AudioManager.playSe({ name: 'Equip1', pan: 0, pitch: 130, volume: 65 });
     };
 
+    function planMidstrideDash(player, direction) {
+        var stride = strideDirection(player);
+        if (!stride) {
+            return player.canPass(player.x, player.y, direction)
+                ? { retarget: false, steps: DASH_TILES }
+                : null;
+        }
+        var back = reverseDirection(stride);
+        var straight = strideAxes(player).straight;
+        var step = player.distancePerFrame();
+        var traveled = traveledOnStride(player);
+        var walked = step > 0 ? Math.round(traveled / step) : 0;
+        var originX = $gameMap.roundXWithDirection(player.x, back);
+        var originY = $gameMap.roundYWithDirection(player.y, back);
+
+        if (direction === back) {
+            // Case A: Reverse dodge mid-stride cancels forward momentum back to origin, then rolls 1 more tile if open.
+            if (!straight || !player.canPass(player.x, player.y, back)) return null;
+            if (traveled <= 1e-8 && !player.canPass(originX, originY, direction)) return null;
+            return { retarget: true, steps: 1 };
+        }
+        if (direction !== stride && walked <= TURN_COMMIT_FRAMES && straight &&
+                player.canPass(player.x, player.y, back) &&
+                player.canPass(originX, originY, direction)) {
+            // Case B: Early perpendicular dodge pulls back to origin at dash speed before rolling sideways.
+            return { retarget: true, steps: DASH_TILES };
+        }
+        // Case C: Same-direction or late perpendicular dodge finishes the current tile at dash speed, then rolls.
+        return player.canPass(player.x, player.y, direction)
+            ? { retarget: false, steps: DASH_TILES }
+            : null;
+    }
+
     Game_Map.prototype.advanceHeroDash = function() {
         if ($gamePlayer.isMoving()) return;
         if (this._arpgDashSteps > 0 && $gamePlayer.canPass($gamePlayer.x, $gamePlayer.y, this._arpgDashDir)) {
@@ -1317,14 +1350,22 @@
     Game_Map.prototype.performHeroDash = function(direction) {
         if (this._arpgDashCd > 0 || this._arpgDashFrames > 0) return;
         direction = direction || $gamePlayer.direction();
-        if (!$gamePlayer.canPass($gamePlayer.x, $gamePlayer.y, direction)) return;
+        var plan = $gamePlayer.isMoving()
+            ? planMidstrideDash($gamePlayer, direction)
+            : ($gamePlayer.canPass($gamePlayer.x, $gamePlayer.y, direction)
+                ? { retarget: false, steps: DASH_TILES }
+                : null);
+        if (!plan) return;
         this.releaseHeroGuard();
+        clearStridePlan($gamePlayer);
+        if (plan.retarget && !retargetToOrigin($gamePlayer)) return;
+        $gamePlayer.setDirection(direction);
         $gameTemp.clearDestination();
         $gameTemp._arpgTurnDirection = 0;
         this._arpgDashCd = 34;
         this._arpgDashFrames = 1;
         this._arpgDashDir = direction;
-        this._arpgDashSteps = DASH_TILES;
+        this._arpgDashSteps = plan.steps;
         // Combat decrements the timer later this tick unless hitstop is active.
         var protection = this._arpgHitstop > 0 ? 13 : 14;
         this._arpgInvincible = Math.max(this._arpgInvincible, protection);
