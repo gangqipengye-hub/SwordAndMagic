@@ -10,7 +10,7 @@ v4.9.8 允许在翻滚中预按挥剑，角色落地转向后再出剑。剑技�
 
 v4.9.9 会在敌人的攻击结算前处理当帧的举盾和闪避。玩家同时按住两个方向，主方向撞上墙时，闪避可沿仍按住的可通行侧向发出。
 
-默认走路比引擎速度 4 更慢：一格从 16 帧改为 24 帧。常时冲刺仍是这个步调的两倍，翻滚速度不变。挥剑、旋风斩和飞行道具打中时，角色与敌人会短暂停住，并加上更明显的震屏、受击后坐和短硬直。举盾、闪避和挥剑预输入仍按 v4.9.6–v4.9.9 的缓冲结算。
+默认走路比引擎速度 4 更慢：一格从 16 帧改为 24 帧，并消除浮点余数造成的第 25 帧停顿；常时冲刺固定 12 帧一格，翻滚速度不变。贴墙拐角侧滑时朝向继续跟随最新按下的方向。走路中途按反方向会立刻折返；垂直换向若刚走出不超过 6 帧，会退回出发格再转；走得更远且目标格可转时最多再用 6 帧走完当前格（贴墙不可转时不误退格也不加速）。挥剑、旋风斩和飞行道具打中时，角色与敌人会短暂停住，并加上更明显的震屏、前冲收回、普通敌人 1 格击退、20 像素挤压受击反馈与 255 闪白。举盾、闪避和挥剑预输入仍按 v4.9.6–v4.9.9 的缓冲结算。
 
 ## 剧本
 
@@ -35,7 +35,17 @@ v4.9.9 会在敌人的攻击结算前处理当帧的举盾和闪避。玩家同�
 
 ## 验证
 
-故事逻辑测试可直接运行 `python tools/test_river_replies.py`。浏览器试玩测试需要 Python Playwright 和 Microsoft Edge。下列命令接受本地工程的 `game/` 或打包游戏的 `www/` 目录。
+故事逻辑测试可直接运行 `python tools/test_river_replies.py`。离线手感测试不需要游戏工程，可运行：
+
+```text
+node tools/test_walk_tile_arrival.js
+python -m unittest tools/test_walk_tile_arrival.py -v
+python -m unittest tools/test_corner_heading.py -v
+node tools/measure_turn_response.js --expect improved
+python -m unittest tools/test_unified_feel.py -v
+```
+
+浏览器试玩测试需要 Python Playwright 和 Microsoft Edge。下列命令接受本地工程的 `game/` 或打包游戏的 `www/` 目录。
 
 ```text
 python tools/playtest_action_feel.py path-to-game-or-www

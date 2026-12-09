@@ -121,6 +121,14 @@
     // Speed 4 used to cross a tile in 16 frames. Other authored speeds keep the same ratio.
     var HERO_WALK_FRAMES = 24;
     var HERO_WALK_SLOWDOWN = Math.log(HERO_WALK_FRAMES / 16) / Math.LN2;
+    // Sideways input no longer waits out the rest of a 24-frame tile.
+    // Within the first 6 frames the step is given back, so a direction pressed one
+    // frame late does not donate a whole extra tile. After that, the current tile
+    // was already collision-checked and is finished in at most 6 equal frames.
+    // Cutting the corner would leave the body off the grid or walk a blocked diagonal.
+    var TURN_COMMIT_FRAMES = 6;
+    // Close sub-1e-8 float arrival dust on the landing frame (from PR #25).
+    var TILE_ARRIVAL_DUST = 1e-8;
     // Shield-walk stays this far below the slowed pace. Speed 4 used to guard at 3.2.
     var HERO_GUARD_SLOWDOWN = 0.8;
     var DASH_MOVE_SPEED = 6;
@@ -134,8 +142,17 @@
     // sin((frames / 8) * PI) is 1 here, so the body holds the extended hit instead of the windup.
     var LUNGE_CONTACT_FRAMES = 4;
     var HIT_RECOIL_FRAMES = 7;
-    var HIT_RECOIL_PIXELS = 11;
+    // Sprite lead on the hit frame. A real tile shove takes over once the freeze ends.
+    var HIT_RECOIL_PIXELS = 20;
     var SWORD_HITSTUN = 8;
+    // One open tile, after the existing hitstop. Speed 5.5 crosses it in 6 frames.
+    var KNOCKBACK_SPEED = 5.5;
+    // Whiff travel uses the sine. A connected hit holds the reach, then pulls back.
+    var LUNGE_REACH_X = 16;
+    var LUNGE_REACH_Y = 11;
+    var STRIKE_RECOVER_FRAMES = 6;
+    // Share of the contact reach. The negative samples are the follow-through.
+    var STRIKE_RECOVER_SHAPE = [1, 0.62, 0.18, -0.34, -0.12, 0];
 
     // 键位映射：WASD 移动，J/空格挥剑与蓄力，K魔法，L举盾，Shift闪避，Q切法，H喝药，E对话，N雷达
     Input.keyMapper[87] = 'up';           // W
@@ -582,6 +599,8 @@
     Game_Event.prototype.updateArpgAi = function() {
         var st = this._arpg;
         if (!st || st.dead || $gameMap.isEventRunning()) return;
+        // Landing resumes the flash and the hitstun. This does not add hitstop.
+        if (st.knockback) return;
 
         if (st.hurtFlash > 0) st.hurtFlash--;
         if (st.recoil > 0) st.recoil--;
@@ -844,6 +863,7 @@
         this._arpgLungeFrames = 0;
         this._arpgLungeScale = 1;
         this._arpgLungeDir = 2;
+        this._arpgStrikeRecover = 0;
         this._arpgChargeFrames = 0;
         this._arpgGuarding = false;
         this._arpgGuardFrames = 0;
@@ -877,9 +897,11 @@
     var _Game_Map_update = Game_Map.prototype.update;
     Game_Map.prototype.update = function(sceneActive) {
         if (this._arpgShakeFrames > 0) this._arpgShakeFrames--;
-        // The screen keeps shaking. The swing pose stays on the contact frame until the freeze ends.
-        if (this._arpgLungeFrames > 0 && !(sceneActive && !this.isEventRunning() && this._arpgHitstop > 0)) {
-            this._arpgLungeFrames--;
+        // The screen keeps shaking. Contact pose and the follow-through wait out the freeze.
+        var strikeHeld = sceneActive && !this.isEventRunning() && this._arpgHitstop > 0;
+        if (!strikeHeld) {
+            if (this._arpgLungeFrames > 0) this._arpgLungeFrames--;
+            if (this._arpgStrikeRecover > 0) this._arpgStrikeRecover--;
         }
 
         if (sceneActive) {
@@ -903,6 +925,7 @@
         }
 
         _Game_Map_update.call(this, sceneActive);
+        this.integrateArpgKnockbacks();
         if (sceneActive && !this.isEventRunning()) {
             this.updateArpgCombat();
         }
@@ -1334,6 +1357,7 @@
         if (profile.lunge) {
             this._arpgLungeScale = Math.max(this._arpgLungeScale || 1, profile.lunge);
             this._arpgLungeFrames = LUNGE_CONTACT_FRAMES;
+            this._arpgStrikeRecover = STRIKE_RECOVER_FRAMES;
         }
         var slashes = this._arpgSlashes;
         var slash = slashes && slashes[slashes.length - 1];
@@ -1375,6 +1399,7 @@
         this._arpgLungeFrames = 8;
         this._arpgLungeScale = 1;
         this._arpgLungeDir = dir;
+        this._arpgStrikeRecover = 0;
 
         AudioManager.playSe({ name: 'Slash1', pan: 0, pitch: 112, volume: 85 });
         if (elemId === 2) AudioManager.playSe({ name: 'Fire1', pan: 0, pitch: 120, volume: 65 });
@@ -1655,11 +1680,101 @@
         this.knockbackArpgEnemy(ev, proj.vx / len, proj.vy / len);
     };
 
+    function plantArpgEnemy(ev) {
+        var x = Math.round(ev._realX);
+        var y = Math.round(ev._realY);
+        ev._x = x;
+        ev._y = y;
+        ev.x = x;
+        ev.y = y;
+        ev._realX = x;
+        ev._realY = y;
+        ev._moving = 0;
+    }
+
+    function restoreArpgKnockbackSpeed(ev, kb) {
+        if (!ev || !kb) return;
+        if (kb.previousSpeed == null) delete ev._moveSpeed;
+        else ev.setMoveSpeed(kb.previousSpeed);
+    }
+
     Game_Map.prototype.knockbackArpgEnemy = function(ev, dx, dy) {
-        if (!ev || !ev.isArpgEnemy() || ev._arpg.isBoss || ev._arpg.isDummy || ev.isMoving()) return;
+        if (!ev || !ev.isArpgEnemy() || ev._arpg.isBoss || ev._arpg.isDummy) return;
+        var len = Math.hypot(dx, dy);
+        if (len < 0.05) return;
         var dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 6 : 4) : (dy > 0 ? 2 : 8);
-        if (ev.canPass(ev.x, ev.y, dir)) {
-            ev.moveStraight(dir);
+        // A foe already mid-step used to skip the shove. Plant them, then send one tile.
+        plantArpgEnemy(ev);
+        if (!ev.canPass(ev.x, ev.y, dir)) return;
+        var previousSpeed = ev._arpg.knockback ? ev._arpg.knockback.previousSpeed : ev._moveSpeed;
+        ev.setMoveSpeed(KNOCKBACK_SPEED);
+        ev.moveStraight(dir);
+        if (typeof ev.isMovementSucceeded === 'function' && !ev.isMovementSucceeded()) {
+            if (previousSpeed == null) delete ev._moveSpeed;
+            else ev.setMoveSpeed(previousSpeed);
+            return;
+        }
+        var step = dirVec(dir);
+        ev._arpg.knockback = {
+            ox: ev._realX,
+            oy: ev._realY,
+            seenX: ev._realX,
+            seenY: ev._realY,
+            dirX: step.x,
+            dirY: step.y,
+            previousSpeed: previousSpeed,
+            frames: 0
+        };
+    };
+
+    Game_Map.prototype.integrateArpgKnockbacks = function() {
+        var events = this.events();
+        for (var i = 0; i < events.length; i++) {
+            var ev = events[i];
+            var st = ev && ev._arpg;
+            var kb = st && st.knockback;
+            if (!kb) continue;
+            if (st.dead || ev._erased) {
+                restoreArpgKnockbackSpeed(ev, kb);
+                st.knockback = null;
+                continue;
+            }
+            var moved = ev._realX !== kb.seenX || ev._realY !== kb.seenY;
+            if (!moved && (ev.x !== ev._realX || ev.y !== ev._realY)) {
+                var dx = ev.x - ev._realX;
+                var dy = ev.y - ev._realY;
+                var dist = Math.hypot(dx, dy);
+                var speed = ev._moveSpeed == null ? KNOCKBACK_SPEED : ev._moveSpeed;
+                var stepDist = Math.pow(2, speed) / 256;
+                if (!(dist > stepDist)) {
+                    ev._realX = ev.x;
+                    ev._realY = ev.y;
+                    ev._x = ev.x;
+                    ev._y = ev.y;
+                    ev._moving = 0;
+                } else {
+                    ev._realX += (dx / dist) * stepDist;
+                    ev._realY += (dy / dist) * stepDist;
+                }
+            }
+            kb.seenX = ev._realX;
+            kb.seenY = ev._realY;
+            kb.frames += 1;
+            var arrived = ev._realX === ev.x && ev._realY === ev.y;
+            if (arrived || kb.frames > 12) {
+                if (!arrived) {
+                    ev._realX = ev.x;
+                    ev._realY = ev.y;
+                    ev._x = ev.x;
+                    ev._y = ev.y;
+                    ev._moving = 0;
+                }
+                restoreArpgKnockbackSpeed(ev, kb);
+                st.knockTravel = Math.hypot(ev._realX - kb.ox, ev._realY - kb.oy);
+                st.knockFrames = kb.frames;
+                st.recoil = 0;
+                st.knockback = null;
+            }
         }
     };
 
@@ -1978,6 +2093,112 @@
         return heldDirections[heldDirections.length - 1] || _Game_Player_getInputDirection.call(this);
     };
 
+    function reverseDirection(direction) {
+        return 10 - direction;
+    }
+
+    function clearStridePlan(character) {
+        character._arpgTurnCommit = null;
+        character._arpgStrideSteer = null;
+    }
+
+    function setLogicalTile(character, x, y) {
+        character._x = x;
+        character._y = y;
+    }
+
+    function strideAxes(character) {
+        var dx = Math.abs($gameMap.deltaX(character.x, character._realX));
+        var dy = Math.abs($gameMap.deltaY(character.y, character._realY));
+        return { dx: dx, dy: dy, remain: dx + dy, straight: dx < 1e-8 || dy < 1e-8 };
+    }
+
+    function framesToCover(distance, step) {
+        if (!(step > 0)) return 0;
+        var left = distance;
+        var frames = 0;
+        while (left > 1e-12 && frames < 80) {
+            left -= step;
+            frames++;
+        }
+        return frames;
+    }
+
+    function traveledOnStride(character) {
+        var stride = strideDirection(character);
+        if (!stride) return 0;
+        var back = reverseDirection(stride);
+        var originX = $gameMap.roundXWithDirection(character.x, back);
+        var originY = $gameMap.roundYWithDirection(character.y, back);
+        return Math.abs($gameMap.deltaX(character._realX, originX)) +
+            Math.abs($gameMap.deltaY(character._realY, originY));
+    }
+
+    // Point the current step at the tile it left. moveStraight would also shove
+    // _realX by a full tile, which pops the sprite; the real position stays put.
+    function retargetToOrigin(character) {
+        var stride = strideDirection(character);
+        var axes = strideAxes(character);
+        if (!stride || !axes.straight) return false;
+        var back = reverseDirection(stride);
+        if (!character.canPass(character.x, character.y, back)) return false;
+        setLogicalTile(character,
+            $gameMap.roundXWithDirection(character.x, back),
+            $gameMap.roundYWithDirection(character.y, back));
+        return true;
+    }
+
+    function steerCurrentStride(character) {
+        var queued = $gameTemp._arpgTurnDirection;
+        if (!queued || !strideAxes(character).straight) return;
+        var stride = strideDirection(character);
+        if (!stride || queued === stride) return;
+        var back = reverseDirection(stride);
+        if (queued === back) {
+            if (retargetToOrigin(character)) {
+                character.setDirection(back);
+                $gameTemp._arpgTurnDirection = 0;
+                character._arpgTurnCommit = null;
+                character._arpgStrideSteer = 'return';
+            }
+            return;
+        }
+        if (character._arpgStrideSteer) return;
+        var originX = $gameMap.roundXWithDirection(character.x, back);
+        var originY = $gameMap.roundYWithDirection(character.y, back);
+        var originCanTurn = character.canPass(originX, originY, queued);
+        var targetCanTurn = character.canPass(character.x, character.y, queued);
+        var step = character.distancePerFrame();
+        var traveled = traveledOnStride(character);
+        var walked = step > 0 ? Math.round(traveled / step) : 0;
+        // Only return to the origin tile when that tile can actually turn sideways.
+        if (walked >= 1 && walked <= TURN_COMMIT_FRAMES && originCanTurn && retargetToOrigin(character)) {
+            character.setDirection(queued);
+            character._arpgTurnCommit = null;
+            character._arpgStrideSteer = 'return';
+            return;
+        }
+        if (!originCanTurn && !targetCanTurn) {
+            if (heldDirections.indexOf(stride) !== -1) character.setDirection(queued);
+            return;
+        }
+        if (targetCanTurn) {
+            var remain = strideAxes(character).remain;
+            var natural = framesToCover(remain, step);
+            if (natural > TURN_COMMIT_FRAMES && remain > step) {
+                character._arpgTurnCommit = {
+                    framesLeft: TURN_COMMIT_FRAMES,
+                    step: remain / TURN_COMMIT_FRAMES
+                };
+                character._arpgStrideSteer = 'commit';
+            } else {
+                character._arpgStrideSteer = 'natural';
+            }
+            return;
+        }
+        character._arpgStrideSteer = 'natural';
+    }
+
     function walkAlongWall(player, direction) {
         if (heldDirections.length < 2 || heldDirections.indexOf(direction) === -1 || player.isThrough() ||
                 player.isDebugThrough() || player.isMapPassable(player.x, player.y, direction)) {
@@ -1996,6 +2217,15 @@
             }
         }
         return direction;
+    }
+
+    function stepAlongWall(player, heading) {
+        var slide = walkAlongWall(player, heading);
+        player.executeMove(slide);
+        // The slide is the other held key, so the corner still lets the player through.
+        // Facing stays on the latest key. That key is still aimed at the wall until the
+        // opening itself is the step, and the slide does not become a change of mind.
+        if (slide !== heading) player.setDirection(heading);
     }
 
     function isDodgeHeld() {
@@ -2062,6 +2292,7 @@
         $gameTemp._arpgKeyboardPressId = keyboardPressId;
         $gameTemp._arpgTurnDirection = 0;
         $gameTemp._arpgQueuedDash = 0;
+        clearStridePlan($gamePlayer);
     };
 
     var _Game_Temp_setDestination = Game_Temp.prototype.setDestination;
@@ -2124,6 +2355,7 @@
             clearHeroSwordInput();
             $gameTemp._arpgSwordButtonDown = Input.isPressed('arpgAttack');
             $gameTemp._arpgTurnDirection = 0;
+            clearStridePlan(this);
             return _Game_Player_moveByInput.call(this);
         }
 
@@ -2136,15 +2368,19 @@
                 $gameTemp._arpgTurnDirection = pressedDirection === currentDirection ? 0 : pressedDirection;
             } else if ($gameTemp.isDestinationValid()) {
                 $gameTemp._arpgTurnDirection = 0;
+                clearStridePlan(this);
             }
+            // A roll stays on its committed tiles. Walking can fold back or shorten the tile.
+            if (!dodging && this.isMoving()) steerCurrentStride(this);
             return;
         }
 
+        clearStridePlan(this);
         var nextDirection = pressedDirection || ($gameTemp.isDestinationValid() ? 0 : $gameTemp._arpgTurnDirection) || direction;
         $gameTemp._arpgTurnDirection = 0;
         if (nextDirection) {
             $gameTemp.clearDestination();
-            this.executeMove(walkAlongWall(this, nextDirection));
+            stepAlongWall(this, nextDirection);
             return;
         }
         _Game_Player_moveByInput.call(this);
@@ -2167,6 +2403,43 @@
             $gameMap._arpgDashSteps = 0;
         }
     }
+
+    var _Game_Player_locate = Game_Player.prototype.locate || Game_CharacterBase.prototype.locate;
+    Game_Player.prototype.locate = function(x, y) {
+        _Game_Player_locate.call(this, x, y);
+        clearStridePlan(this);
+    };
+
+    // Combine #27 committed turn landing with #25 float-dust arrival snap.
+    var _Game_Player_updateMove = Game_Player.prototype.updateMove || Game_CharacterBase.prototype.updateMove;
+    Game_Player.prototype.updateMove = function() {
+        var commit = this._arpgTurnCommit;
+        if (!commit) {
+            _Game_Player_updateMove.call(this);
+            var dx = this._x - this._realX;
+            var dy = this._y - this._realY;
+            if (Math.abs(dx) < TILE_ARRIVAL_DUST && Math.abs(dy) < TILE_ARRIVAL_DUST && (dx !== 0 || dy !== 0)) {
+                this._realX = this._x;
+                this._realY = this._y;
+                if (this.refreshBushDepth) this.refreshBushDepth();
+            }
+            return;
+        }
+        var step = commit.step;
+        var remain = strideAxes(this).remain;
+        if (commit.framesLeft <= 1 || !(step > 0) || remain <= step) {
+            this._realX = this._x;
+            this._realY = this._y;
+            this._arpgTurnCommit = null;
+        } else {
+            if (this._x < this._realX) this._realX = Math.max(this._realX - step, this._x);
+            if (this._x > this._realX) this._realX = Math.min(this._realX + step, this._x);
+            if (this._y < this._realY) this._realY = Math.max(this._realY - step, this._y);
+            if (this._y > this._realY) this._realY = Math.min(this._realY + step, this._y);
+            commit.framesLeft--;
+        }
+        if (!this.isMoving() && this.refreshBushDepth) this.refreshBushDepth();
+    };
 
     var _Game_Player_realMoveSpeed = Game_Player.prototype.realMoveSpeed;
     Game_Player.prototype.realMoveSpeed = function() {
@@ -2266,22 +2539,57 @@
             } else {
                 this.opacity = 255;
             }
-            if ($gameMap && $gameMap._arpgLungeFrames > 0) {
-                var lt = Math.sin(($gameMap._arpgLungeFrames / 8) * Math.PI);
+            if ($gameMap && ($gameMap._arpgLungeFrames > 0 || $gameMap._arpgStrikeRecover > 0)) {
                 var lv = dirVec($gameMap._arpgLungeDir);
                 var lungeScale = $gameMap._arpgLungeScale || 1;
-                this.x += Math.round(lv.x * 8 * lungeScale * lt);
-                this.y += Math.round(lv.y * 6 * lungeScale * lt);
+                var along = 0;
+                if ($gameMap._arpgHitstop > 0 && lungeScale > 1) {
+                    along = LUNGE_REACH_X * lungeScale;
+                } else if ($gameMap._arpgStrikeRecover > 0) {
+                    var recoverIndex = STRIKE_RECOVER_FRAMES - $gameMap._arpgStrikeRecover;
+                    if (recoverIndex < 0) recoverIndex = 0;
+                    if (recoverIndex >= STRIKE_RECOVER_SHAPE.length) recoverIndex = STRIKE_RECOVER_SHAPE.length - 1;
+                    along = LUNGE_REACH_X * lungeScale * STRIKE_RECOVER_SHAPE[recoverIndex];
+                } else {
+                    var lt = Math.sin(($gameMap._arpgLungeFrames / 8) * Math.PI);
+                    along = LUNGE_REACH_X * lungeScale * lt;
+                }
+                var yShare = LUNGE_REACH_Y / LUNGE_REACH_X;
+                this.x += Math.round(lv.x * along);
+                this.y += Math.round(lv.y * along * yShare);
             }
         } else if (this._character instanceof Game_Event && this._character._arpg) {
             var st = this._character._arpg;
-            if (st.recoil > 0) {
-                var kick = st.recoil / HIT_RECOIL_FRAMES;
-                this.x += Math.round((st.recoilX || 0) * HIT_RECOIL_PIXELS * kick);
-                this.y += Math.round((st.recoilY || 0) * HIT_RECOIL_PIXELS * 0.75 * kick);
+            if (st.recoil > 0 || st.knockback) {
+                var lead = 0;
+                var leadX = st.recoilX || 0;
+                var leadY = st.recoilY || 0;
+                if (st.knockback) {
+                    var traveled = Math.hypot((this._character._realX || 0) - st.knockback.ox, (this._character._realY || 0) - st.knockback.oy);
+                    var travelTiles = traveled < 0 ? 0 : (traveled > 1 ? 1 : traveled);
+                    lead = HIT_RECOIL_PIXELS * (1 - travelTiles);
+                    leadX = st.knockback.dirX || 0;
+                    leadY = st.knockback.dirY || 0;
+                } else {
+                    lead = HIT_RECOIL_PIXELS * (st.recoil / HIT_RECOIL_FRAMES);
+                }
+                this.x += Math.round(leadX * lead);
+                this.y += Math.round(leadY * lead * 0.75);
+                if (this.scale) {
+                    var kick = HIT_RECOIL_PIXELS > 0 ? (lead / HIT_RECOIL_PIXELS) : 0;
+                    this.scale.x = 1 + 0.22 * kick;
+                    this.scale.y = 1 - 0.18 * kick;
+                    this._arpgSquash = true;
+                }
+            } else if (this._arpgSquash && this.scale) {
+                this.scale.x = 1;
+                this.scale.y = 1;
+                this._arpgSquash = false;
             }
             if (st.hurtFlash > 0) {
-                this.setBlendColor([255, 255, 255, 210]);
+                var flashSolid = st.hurtFlash > 8;
+                var flashOn = Math.floor(st.hurtFlash / 2) % 2 === 0;
+                this.setBlendColor([255, 255, 255, flashSolid ? 255 : (flashOn ? 240 : 36)]);
             } else if (st.stunTimer > 0) {
                 this.setBlendColor([100, 220, 255, (Math.floor(st.stunTimer / 3) % 2 === 0) ? 180 : 60]);
             } else if (st.chargingTimer > 0) {
