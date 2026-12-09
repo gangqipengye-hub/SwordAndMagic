@@ -2179,6 +2179,25 @@
         return slowed;
     };
 
+    // Twenty-four additions of this step from some integer coordinates stop one
+    // ulp short of the next tile. MV arrives only when the real position equals
+    // the target, so the leftover is an extra frame of about 10^-14 tile and
+    // zero pixels. The playtests already treat a remainder under 1e-8 as arrived.
+    // Close that gap here. A partial step such as the guard's last frame is larger
+    // and still ends on the engine clamp.
+    var TILE_ARRIVAL_DUST = 1e-8;
+    var _Game_Player_updateMove = Game_Player.prototype.updateMove;
+    Game_Player.prototype.updateMove = function() {
+        _Game_Player_updateMove.call(this);
+        var dx = this._x - this._realX;
+        var dy = this._y - this._realY;
+        if (!(Math.abs(dx) < TILE_ARRIVAL_DUST && Math.abs(dy) < TILE_ARRIVAL_DUST)) return;
+        if (dx === 0 && dy === 0) return;
+        this._realX = this._x;
+        this._realY = this._y;
+        this.refreshBushDepth();
+    };
+
     var _Game_Player_update = Game_Player.prototype.update;
     Game_Player.prototype.update = function(sceneActive) {
         // Map update already skipped events. Hold the hero on the same frame so the hit actually stops.
