@@ -33,7 +33,7 @@ v4.9.9 会在敌人的攻击结算前处理当帧的举盾和闪避。玩家同�
 
 ## 验证
 
-故事逻辑测试可直接运行 `python tools/test_river_replies.py`。浏览器试玩测试需要 Python Playwright 和 Microsoft Edge。下列命令接受本地工程的 `game/` 或打包游戏的 `www/` 目录。
+故事逻辑测试可直接运行 `python tools/test_river_replies.py`。`python tools/check_save_migration.py` 不启动浏览器，也不需要本地工程：它锁定各章脚本和插件约定在读档后仍然有效的开关、变量和插件字段。它不能解码 `.rpgsave`，因为本仓库没有 RPG Maker 的存档容器。浏览器试玩测试需要 Python Playwright 和 Microsoft Edge。下列命令接受本地工程的 `game/` 或打包游戏的 `www/` 目录。
 
 ```text
 python tools/playtest_action_feel.py path-to-game-or-www
