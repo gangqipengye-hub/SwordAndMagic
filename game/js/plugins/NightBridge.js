@@ -8,27 +8,34 @@
 
     var SIDING = 110;
     var TUBE_FOUND = 117;
+    var BADGE_W = 76;
+    var BADGE_H = 22;
+    var MARK_W = 42;
+    var MARK_H = 38;
+    // Straight span, then the north siding. Same cells the chapter map paints.
+    var MAIN_RAIL = [4, 7, 14, 7];
+    var SIDING_RAIL = [9, 5, 9, 7];
 
     function mapHas(tag) {
         return Boolean($dataMap && $dataMap.meta && $dataMap.meta[tag]);
     }
 
     function vehicleBadge(tilemap, event, label) {
-        var bitmap = new Bitmap(76, 22);
+        var bitmap = new Bitmap(BADGE_W, BADGE_H);
         var sprite = new Sprite(bitmap);
         sprite.anchor.set(0.5, 1);
         sprite.z = 5;
-        bitmap.fillRect(0, 0, 76, 22, 'rgba(29,26,23,0.90)');
+        bitmap.fillRect(0, 0, BADGE_W, BADGE_H, 'rgba(29,26,23,0.90)');
         bitmap.fontSize = 15;
         bitmap.textColor = '#f7dfb5';
         bitmap.outlineWidth = 2;
-        bitmap.drawText(label, 1, 0, 74, 21, 'center');
+        bitmap.drawText(label, 1, 0, BADGE_W - 2, BADGE_H - 1, 'center');
         tilemap.addChild(sprite);
         return { event: event, sprite: sprite };
     }
 
     function probeBadge(tilemap, event, tags) {
-        var sprite = new Sprite(new Bitmap(42, 38));
+        var sprite = new Sprite(new Bitmap(MARK_W, MARK_H));
         sprite.anchor.set(0.5, 0.5);
         sprite.z = 2;
         tilemap.addChild(sprite);
@@ -85,8 +92,8 @@
         spriteset._nightBridgeView = key;
         var rails = spriteset._nightBridgeRails;
         rails.clear();
-        segment(rails, 4, 7, 14, 7, !siding);
-        segment(rails, 9, 5, 9, 7, siding);
+        segment(rails, MAIN_RAIL[0], MAIN_RAIL[1], MAIN_RAIL[2], MAIN_RAIL[3], !siding);
+        segment(rails, SIDING_RAIL[0], SIDING_RAIL[1], SIDING_RAIL[2], SIDING_RAIL[3], siding);
     }
 
     function drawProbe(note) {
@@ -100,16 +107,16 @@
         note.state = state;
         var bitmap = note.sprite.bitmap;
         bitmap.clear();
-        bitmap.fillRect(0, 0, 42, 38, note.tags.BridgeCopper ? '#937755' : '#7e8b91');
-        bitmap.fillRect(2, 2, 38, 34, found ? '#355b4e' : '#283238');
+        bitmap.fillRect(0, 0, MARK_W, MARK_H, note.tags.BridgeCopper ? '#937755' : '#7e8b91');
+        bitmap.fillRect(2, 2, MARK_W - 4, MARK_H - 4, found ? '#355b4e' : '#283238');
         bitmap.fontSize = 15;
         bitmap.outlineWidth = 2;
         bitmap.textColor = checked ? '#9aa0a3' : '#f4eadc';
-        bitmap.drawText(found ? '档匣' : note.tags.BridgeProbe, 0, 0, 42, 23, 'center');
+        bitmap.drawText(found ? '档匣' : note.tags.BridgeProbe, 0, 0, MARK_W, 23, 'center');
         if (checked) {
             bitmap.textColor = '#e0dbcc';
             bitmap.fontSize = 13;
-            bitmap.drawText('×', 0, 19, 42, 16, 'center');
+            bitmap.drawText('×', 0, 19, MARK_W, 16, 'center');
         } else {
             bitmap.fillRect(19, 25, 4, 4, found ? '#e4d4a9' : '#a8aab3');
         }

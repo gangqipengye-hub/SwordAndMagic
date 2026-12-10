@@ -1,6 +1,7 @@
 """Build Chapter Four and apply the River Replies handoff to the local MV project."""
 
 import json
+from pathlib import Path
 
 from build_bell_mainline import PUBLIC, SEALED, add_map_info, decorate, paint, room, switched, teleport
 from build_bell_story import DATA, HERO, MIRA, choices, command, event, load, page, reserve, save, se, switch, talk, text, when
@@ -237,8 +238,8 @@ def ward_map(template):
     return ward
 
 
-def enable_plugin(name="DikeFieldwork", description="北堤担架推演与三站联络线路"):
-    js = DATA.parent / "js"
+def enable_plugin(name="DikeFieldwork", description="北堤担架推演与三站联络线路", root=None):
+    js = (Path(root) if root is not None else DATA.parent) / "js"
     if not (js / "plugins" / (name + ".js")).is_file():
         raise FileNotFoundError(f"Copy the {name} plugin into the editable game first")
     manifest = js / "plugins.js"

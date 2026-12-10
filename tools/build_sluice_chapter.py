@@ -223,6 +223,11 @@ def archive_map(template):
     return archive
 
 
+def enable_searchlights(root=None):
+    from build_north_dike import enable_plugin
+    return enable_plugin("ArchiveSearchlights", "落闸案转运库巡灯", root)
+
+
 def build():
     system = load("System.json")
     old = (system["switches"][:], system["variables"][:])
@@ -243,7 +248,8 @@ def build():
         "Map002.json": guild, "MapInfos.json": infos,
         "Map014.json": court_map(template), "Map015.json": archive_map(template),
     }
-    changed = [name for name, value in files.items() if save(name, value)]
+    changed = ["plugins.js"] if enable_searchlights() else []
+    changed.extend(name for name, value in files.items() if save(name, value))
     if changed or old != (system["switches"], system["variables"]):
         system["versionId"] += 1
         if save("System.json", system):
