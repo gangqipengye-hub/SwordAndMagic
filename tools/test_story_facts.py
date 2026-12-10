@@ -347,13 +347,13 @@ class StoryFactTests(unittest.TestCase):
         self.assertEqual(choice_map(case["pages"][2]["list"], "带三站回条去联络亭")[0], [(RELAY, 9, 12, 8)])
         ramp = ramp_map({})
         yu = " ".join(lines_of(event(ramp, "堤工余舟")["pages"][0]["list"]))
-        self.assertIn("走过去推空担架，先上中转格，再上高台格。", yu)
+        self.assertIn("空担架先上中转格，再上高台格。", yu)
         route = " ".join(lines_of(event(ramp, "接运坡路图")["pages"][0]["list"]))
-        self.assertIn("南段从右口进中转格", route)
-        self.assertIn("再往北上高台", route)
+        self.assertIn("南段沿右口往东推", route)
+        self.assertIn("北推上高台巷", route)
         relay = relay_map({})
         diagram = " ".join(lines_of(event(relay, "联络亭配线图")["pages"][0]["list"]))
-        self.assertIn("从左下方的电源开始，把线路分给北、中、南站。", diagram)
+        self.assertIn("从左下方电源起：", diagram)
 
     def test_ledger_order_sides_and_duty_desk(self):
         press = press_floor({})
@@ -369,7 +369,7 @@ class StoryFactTests(unittest.TestCase):
         self.assertIn("21:30，补写「人员已清」。", by_type[4])
         records = records_floor({})
         keeper = " ".join(lines_of(event(records, "保管员何弦")["pages"][0]["list"]))
-        self.assertIn("从蓝石那一侧退两格", keeper)
+        self.assertIn("灯从蓝石那一侧照", keeper)
         sides = {
             "北站夹纸": ("<LedgerTrace:6>", "西侧"),
             "中站领印底纸": ("<LedgerTrace:8>", "南侧"),
