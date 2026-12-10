@@ -50,6 +50,56 @@
     var heldShiftKeys = [];
     var shiftPressPending = false;
     var swordPressPending = false;
+    var externalDirectionActive = Object.create(null);
+    var externalShiftDown = false;
+    var externalAttackDown = false;
+    var keyboardAttackHeld = false;
+
+    function hasKeyboardDirectionKey(dirName) {
+        for (var code in heldDirectionKeys) {
+            if (heldDirectionKeys[code] && Input.keyMapper[code] === dirName) return true;
+        }
+        return false;
+    }
+
+    // Mirror virtual joystick / gamepad Input._currentState transitions into heldDirections
+    // and edge flags so touch controls share wall-slide, mid-stride turn, and buffer feel.
+    function syncExternalInputEdges() {
+        var dirs = ['down', 'left', 'right', 'up'];
+        for (var i = 0; i < dirs.length; i++) {
+            var name = dirs[i];
+            var dir = movementDirections[name];
+            var pressed = Input.isPressed(name);
+            var keyHeld = hasKeyboardDirectionKey(name);
+            if (pressed && !keyHeld && !externalDirectionActive[name]) {
+                externalDirectionActive[name] = true;
+                if (heldDirections.indexOf(dir) === -1) {
+                    heldDirections.push(dir);
+                    lastKeyboardDirection = dir;
+                    keyboardPressId++;
+                }
+            } else if ((!pressed || keyHeld) && externalDirectionActive[name]) {
+                externalDirectionActive[name] = false;
+                if (!keyHeld) {
+                    var index = heldDirections.indexOf(dir);
+                    if (index !== -1) heldDirections.splice(index, 1);
+                }
+            }
+        }
+
+        var shiftDown = Input.isPressed('shift');
+        if (shiftDown && heldShiftKeys.length === 0 && !externalShiftDown) {
+            shiftPressPending = true;
+        }
+        externalShiftDown = shiftDown && heldShiftKeys.length === 0;
+
+        var atkDown = Input.isPressed('arpgAttack');
+        if (atkDown && !keyboardAttackHeld && !externalAttackDown) {
+            swordPressPending = true;
+        }
+        externalAttackDown = atkDown && !keyboardAttackHeld;
+    }
+
     var _Input_clear = Input.clear;
     Input.clear = function() {
         heldDirectionKeys = Object.create(null);
@@ -58,6 +108,10 @@
         keyboardPressId = 0;
         heldShiftKeys.length = 0;
         shiftPressPending = false;
+        externalDirectionActive = Object.create(null);
+        externalShiftDown = false;
+        externalAttackDown = false;
+        keyboardAttackHeld = false;
         clearHeroSwordInput();
         if ($gameTemp) {
             $gameTemp._arpgTurnDirection = 0;
@@ -72,9 +126,12 @@
     var _Input_onKeyDown = Input._onKeyDown;
     Input._onKeyDown = function(event) {
         var key = event.keyCode;
-        if (this.keyMapper[key] === 'arpgAttack' && !this.isPressed('arpgAttack')) {
-            if (event.repeat) return;
-            swordPressPending = true;
+        if (this.keyMapper[key] === 'arpgAttack') {
+            if (!this.isPressed('arpgAttack')) {
+                if (event.repeat) return;
+                swordPressPending = true;
+            }
+            keyboardAttackHeld = true;
         }
         if (this.keyMapper[key] === 'shift') {
             var location = event.location || 0;
@@ -100,6 +157,9 @@
     var _Input_onKeyUp = Input._onKeyUp;
     Input._onKeyUp = function(event) {
         var key = event.keyCode;
+        if (this.keyMapper[key] === 'arpgAttack') {
+            keyboardAttackHeld = false;
+        }
         if (this.keyMapper[key] === 'shift') {
             var shiftIndex = heldShiftKeys.indexOf(event.location || 0);
             if (shiftIndex !== -1) heldShiftKeys.splice(shiftIndex, 1);
@@ -114,6 +174,13 @@
         }
         return _Input_onKeyUp.apply(this, arguments);
     };
+    if (typeof Input.update === 'function') {
+        var _Input_update = Input.update;
+        Input.update = function() {
+            syncExternalInputEdges();
+            return _Input_update.apply(this, arguments);
+        };
+    }
 
     var DASH_BUFFER_FRAMES = 6;
     var SWORD_BUFFER_FRAMES = 6;
@@ -2089,7 +2156,8 @@
 
     var _Game_Player_getInputDirection = Game_Player.prototype.getInputDirection;
     Game_Player.prototype.getInputDirection = function() {
-        // Let the latest held keyboard direction win even across opposite keys.
+        syncExternalInputEdges();
+        // Let the latest held keyboard or external stick direction win even across opposite keys.
         return heldDirections[heldDirections.length - 1] || _Game_Player_getInputDirection.call(this);
     };
 
@@ -2317,6 +2385,7 @@
     }
 
     Game_Player.prototype.updateHeroDefenseInput = function() {
+        syncExternalInputEdges();
         var shift = isDodgeHeld();
         var newDash = shiftPressPending || (shift && !$gameTemp._arpgShiftDown);
         shiftPressPending = false;
@@ -2348,6 +2417,7 @@
 
     var _Game_Player_moveByInput = Game_Player.prototype.moveByInput;
     Game_Player.prototype.moveByInput = function() {
+        syncExternalInputEdges();
         var direction = this.getInputDirection();
         var pressedDirection = pressedMovementDirection(direction);
         $gameTemp._arpgLastDirection = direction;
@@ -2462,6 +2532,7 @@
     var _Scene_Map_updateScene = Scene_Map.prototype.updateScene;
     Scene_Map.prototype.updateScene = function() {
         _Scene_Map_updateScene.call(this);
+        syncExternalInputEdges();
         var swordDown = Input.isPressed('arpgAttack');
         var newSword = swordPressPending || (swordDown && !$gameTemp._arpgSwordButtonDown);
         swordPressPending = false;
