@@ -1722,8 +1722,8 @@
         var y = Math.round(ev._realY);
         ev._x = x;
         ev._y = y;
-        ev.x = x;
-        ev.y = y;
+        if (Object.prototype.hasOwnProperty.call(ev, 'x')) ev.x = x;
+        if (Object.prototype.hasOwnProperty.call(ev, 'y')) ev.y = y;
         ev._realX = x;
         ev._realY = y;
         ev._moving = 0;
