@@ -10,7 +10,7 @@ v4.9.8 允许在翻滚中预按挥剑，角色落地转向后再出剑。剑技�
 
 v4.9.9 会在敌人的攻击结算前处理当帧的举盾和闪避。玩家同时按住两个方向，主方向撞上墙时，闪避可沿仍按住的可通行侧向发出。
 
-默认走路比引擎速度 4 更慢：一格从 16 帧改为 24 帧，并消除浮点余数造成的第 25 帧停顿；常时冲刺固定 12 帧一格，翻滚速度不变。贴墙拐角侧滑时朝向继续跟随最新按下的方向。走路中途按反方向会立刻折返；垂直换向若刚走出不超过 6 帧，会退回出发格再转；走得更远且目标格可转时最多再用 6 帧走完当前格（贴墙不可转时不误退格也不加速）。步行中途可即时以翻滚打断反方向或早步垂直方向。触屏虚拟摇杆与外接手柄方向/动作边沿已同步进同一套队列与预输入缓冲。举盾在移动中也可即时转向并带格挡/精准盾反顿帧与击退手感。三段挥剑呈正反手交替与第 3 段重收尾，支持翻滚接剑、顿帧冷却补偿与弹反球/剑气/连锁雷打击反馈。敌人具备近战/远程前摇预警、后摇与受击打断；挥剑命中时角色与敌人会短暂停住，并加上更明显的震屏、前冲收回、普通敌人 1 格击退、20 像素挤压受击反馈与 255 闪白。举盾、闪避和挥剑预输入仍按 v4.9.6–v4.9.9 的缓冲结算。
+默认走路比引擎速度 4 更慢：一格从 16 帧改为 24 帧，并消除浮点余数造成的第 25 帧停顿；常时冲刺固定 12 帧一格，翻滚速度不变。贴墙拐角侧滑时朝向继续跟随最新按下的方向。走路中途按反方向会立刻折返；垂直换向若刚走出不超过 6 帧，会退回出发格再转；走得更远且目标格可转时最多再用 6 帧走完当前格（贴墙不可转时不误退格也不加速）。步行中途可即时以翻滚打断反方向或早步垂直方向。触屏虚拟摇杆与外接手柄方向/动作边沿已同步进同一套队列与预输入缓冲。举盾在移动中也可即时转向并带格挡/精准盾反顿帧与击退手感。三段挥剑呈正反手交替与第 3 段重收尾，支持翻滚接剑、顿帧冷却补偿、旋风斩 26 帧满蓄金色冲击波与瞄准释放、武器弧光半径缩放以及弹反球/剑气/连锁雷打击反馈；普通敌人击退撞墙时触发额外火花、微震屏与硬直。已合并 PR #10 插件修复（喝药计数与实际恢复差值飘字、弹道按距离选最近目标、全攻击抗性/弱点统一、敌人武器/防具掉落、弹反球变色重绘 `_paintKey`）。敌人具备近战/远程前摇预警、后摇与受击打断；挥剑命中时角色与敌人会短暂停住，并加上更明显的震屏、前冲收回、普通敌人 1 格击退、20 像素挤压受击反馈与 255 闪白。举盾、闪避和挥剑预输入仍按 v4.9.6–v4.9.9 的缓冲结算。
 
 ## 剧本
 
@@ -48,6 +48,8 @@ python -m unittest tools/test_shield_parry_feel.py -v
 python -m unittest tools/test_sword_cadence_projectiles.py -v
 python -m unittest tools/test_enemy_ai_windup.py -v
 python -m unittest tools/test_touch_input_sync.py -v
+node tools/test_plugin_bugfixes.js
+python -m unittest tools/test_combat_depth_polish.py -v
 ```
 
 浏览器试玩测试需要 Python Playwright 和 Microsoft Edge。下列命令接受本地工程的 `game/` 或打包游戏的 `www/` 目录。
@@ -62,6 +64,7 @@ python tools/playtest_dodge_transitions.py path-to-game-or-www --baseline path-t
 python tools/playtest_combat_landing.py path-to-game-or-www --baseline path-to-v4.9.7-www
 python tools/playtest_mine_boss.py path-to-game-or-www --baseline path-to-v4.9.8-www
 python tools/playtest_action_save_migration.py path-to-game-or-www --baseline path-to-original-v4.9-www
+python tools/playtest_touch_feel.py path-to-game-or-www
 python tools/playtest_sluice_chapter.py path-to-game-or-www
 python tools/playtest_north_dike.py path-to-game-or-www
 python tools/playtest_closure_chapter.py path-to-game-or-www
