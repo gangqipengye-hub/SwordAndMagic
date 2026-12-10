@@ -2,7 +2,15 @@
 
 《剑与魔法：黑·天际线》是一款使用 RPG Maker MV 制作的动作 RPG。这个仓库公开 v4.9.9 的剧情稿、地图事件生成脚本、游戏专用插件和回归测试。可以直接阅读剧本和实现，也可以把源码叠加到已有的、可编辑的《剑与魔法》工程中。
 
-v4.9.6 改进了移动和闪避。混按方向时，最后新按下的方向优先。提前输入的转向会在落脚或翻滚结束时执行。闪避冷却最后 6 帧内再按一次 Shift，冷却结束即可接下一次闪避。
+v4.9.2 允许在一步还没走完时预按转向，落脚后再转。Shift 沿按住的方向翻滚，最多两格；没有按方向时朝当前朝向前翻滚。常时冲刺选项决定平时走速。已有的 v4.9 存档可以恢复转向，包括举盾闪避后朝向被锁住的存档。
+
+v4.9.3 在翻滚过程中也可以预按转向。翻滚保持原来的方向，落地后再转。翻滚中再按翻滚方向，会取消这次预转。
+
+v4.9.4 起，方向键和 WASD 按住同一方向时，松开其中一个不会停步。
+
+v4.9.5 起，窗口失焦会清掉已排队的转向。已经迈出的一步和已经开始的翻滚会沿当前方向走完。
+
+v4.9.6 改进了移动和闪避。混按方向时，最后新按下的方向优先。提前输入的转向会在落脚或翻滚结束时执行。闪避冷却最后 6 帧内再按一次 Shift，冷却结束即可接下一次闪避。进入对话或切换场景时，也会清掉已排队的转向、闪避和挥剑。
 
 v4.9.7 在墙角会沿仍按住的侧向移动，转向一旦可走就接上。松盾与转向同帧时会立即更新朝向。快速点按 Shift 也会记录，鼠标指定新走位时会取消之前排队的闪避。
 
@@ -52,7 +60,9 @@ v4.9.9 会在敌人的攻击结算前处理当帧的举盾和闪避。玩家同�
 
 需要已经合法取得的 RPG Maker MV 和一份可编辑的《剑与魔法》v4.8 工程。v4.6 和 v4.7 工程可按下列步骤升级。将工程放到本地 `game/`，保留原有引擎、素材及插件配置，并叠加仓库 `game/js/plugins/` 下的游戏专用插件。在仓库根目录执行下面的步骤。
 
-1. v4.6 工程先运行 `python tools/build_north_dike.py`，生成第四章地图并启用 `DikeFieldwork`。
+比 v4.6 更早的可编辑工程，依次运行 `python tools/build_bell_story.py`、`python tools/build_bell_mainline.py`、`python tools/build_sluice_chapter.py`。这三步分别生成旧引水所、王都回执和第三章。第三章转运库的巡灯由插件 `ArchiveSearchlights` 负责。只预览《三站回音》时运行 `python tools/build_river_replies.py /path/to/editable-copy`，确认后再加 `--apply`。
+
+1. v4.6 工程先运行 `python tools/build_north_dike.py`，套用《三站回音》，生成第四章地图并启用 `DikeFieldwork`。
 2. v4.7 工程接着运行 `python tools/build_closure_chapter.py`，生成第五章地图并启用 `NightLedger`。
 3. v4.8 工程运行 `python tools/build_bridge_chapter.py`，生成第六章地图并启用 `NightBridge`。
 4. 第五章结案后，在值房调查「第二趟药车放行单」，或从公会的「桥运夜规案卷」接续。公开线要操作轨道开关与摇柄。封存线依据三份记录找位置，走到线索交点后按 E。
@@ -88,6 +98,8 @@ python tools/playtest_dodge_transitions.py path-to-game-or-www --baseline path-t
 python tools/playtest_combat_landing.py path-to-game-or-www --baseline path-to-v4.9.7-www
 python tools/playtest_mine_boss.py path-to-game-or-www --baseline path-to-v4.9.8-www
 python tools/playtest_action_save_migration.py path-to-game-or-www --baseline path-to-original-v4.9-www
+python tools/playtest_bell_story.py path-to-game-or-www
+python tools/playtest_bell_mainline.py path-to-game-or-www
 python tools/playtest_sluice_chapter.py path-to-game-or-www
 python tools/playtest_north_dike.py path-to-game-or-www
 python tools/playtest_closure_chapter.py path-to-game-or-www
