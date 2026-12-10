@@ -9,7 +9,7 @@ from playtest_bell_story import Game, browser_test
 
 
 DOCKET = "落闸案案卷"
-DIKE = "北堤医棚案卷"
+DIKE = "北堤案卷"
 
 
 def value(game, id_):
@@ -152,7 +152,7 @@ def play(page, shots):
     }""")
     trigger_from(game, 12, 8, 8, "ArrowUp")
     game.check_map(2)
-    assert page.evaluate("() => $gameMap.events().find(e => e.event().name === '北堤医棚案卷').isThrough()")
+    assert page.evaluate("() => $gameMap.events().find(e => e.event().name === '北堤案卷').isThrough()")
     game.save(1)
 
     for route, start, location, exercise, final_choice, ending in (
@@ -164,7 +164,7 @@ def play(page, shots):
             [1,43,53,78,85,86].forEach(id => $gameSwitches.setValue(id, true));
             $gameVariables.setValue(11, route);
         }""", route)
-        page.wait_for_function("() => !$gameMap.events().find(e => e.event().name === '北堤医棚案卷').isThrough()")
+        page.wait_for_function("() => !$gameMap.events().find(e => e.event().name === '北堤案卷').isThrough()")
         page.evaluate("""() => {
             $gameSystem.onBeforeSave();
             $gameSystem._versionId = 54780731;

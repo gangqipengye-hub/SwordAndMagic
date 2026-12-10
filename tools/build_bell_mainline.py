@@ -142,10 +142,17 @@ def public_hall(template):
               page(priority=0, through=True, on=off),
               note=f"<arpgEnemy:{id_}><arpgKillSwitch:{off}>")
 
+    one_bolt = text("还有守档卫兵在厅内。北门还有一枚铜闩。")
+    two_bolts = text("北门扣着两枚铜闩。还有守档卫兵在厅内。")
     event(hall, "公验铜门", 9, 3,
           page(text("北门扣着两枚铜闩。去公验台递交回执。"), sprite="!Door1", index=6),
-          page(text("还有守档卫兵在厅内。两枚铜闩都松开后才能走。"),
-               sprite="!Door1", index=6, on=HEARING_STARTED),
+          page([
+              *when(switched(SWORD_GUARD, False), [
+                  *when(switched(LAMP_GUARD, False), two_bolts, one_bolt),
+              ], [
+                  *when(switched(LAMP_GUARD), two_bolts, one_bolt),
+              ]),
+          ], sprite="!Door1", index=6, on=HEARING_STARTED),
           page([
               *talk(LUOKE, "那晚我扶住回水轮，三个人都上了岸。", "这是我在公验席说的第三遍。"),
               *text("铜门认下了这份证词。公验检修柄也已解锁。"),

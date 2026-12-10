@@ -51,7 +51,8 @@ def guild_docket(guild):
             *choices(("前往王都调度转运库", start(ARCHIVE)), ("稍后出发", [])),
         ], sprite="!Chest", index=1, on=FINAL_BOSS, also=CASE_CLOSED, outcome=SEALED),
         page([
-            *text("公开覆核结果", "签发人岑望。北站于 21:12 接到落闸令。", "岑望暂停独签。沿河三站与见证人可查阅纪要。"),
+            *text("公开覆核结果", "签发人岑望。北站于 21:12 接到落闸令。",
+                  "缺人的那一栏现为露珂，21:27 上岸。", "岑望暂停独签。沿河三站与见证人可查阅纪要。"),
             *talk(MIRA, "露珂把自己的椅子搬到窗边了。", "她说下次问询，要等最晚那个人说完再散席。"),
             *choices(("回覆核庭查看证物", teleport(COURT, 9, 12, 8)), ("合上案卷", [])),
         ], sprite="!Chest", index=1, direction=8, on=FINISHED, outcome=PUBLIC),
@@ -152,7 +153,7 @@ def court_map(template):
           page(first, tile=177),
           page(second, tile=177, outcome=1, variable_id=HEARING_STEP),
           page(third, tile=177, outcome=2, variable_id=HEARING_STEP),
-          page(text("公开纪要", "乙六领用人为岑望。北站 21:12 接令。", "最后一名值班员 21:27 上岸。"), tile=177, on=FINISHED))
+          page(text("公开纪要", "乙六领用人为岑望。北站 21:12 接令。", "露珂于 21:27 上岸。"), tile=177, on=FINISHED))
 
     for admitted, x in enumerate((8, 9, 10), 1):
         # These indicators show the number of admitted exhibits on the court bench.

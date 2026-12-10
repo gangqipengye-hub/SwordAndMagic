@@ -196,7 +196,7 @@ def survey_floor(template):
           page([command(246, 1), *teleport(OFFICE, 9, 12, 8)], sprite="!Door1", index=6, on=TUBE_FOUND))
     event(survey, "三站通行收讫", 4, 12,
           page(text("三站会签条还空着。"), tile=145),
-          page(text("北站核对原稿。中站挂空牌。南站收过桥实刻。", "新通行条已经分存。"),
+          page(text("北站核对原稿。中站挂空牌到交岗钩上。南站收过桥实刻。", "新通行条已经分存。"),
                tile=145, on=FINISHED))
     return survey
 
@@ -257,7 +257,7 @@ def office_floor(template):
                 ]), ("先再核对续签", [])),
             ),
         ], sprite=SHEN[1], index=SHEN[2], fixed=False, on=RULE_READ),
-        page(talk(SHEN, "桥班写车到哪一格，档房写哪卷要复核。", "我今晚在西头，先把试行跑一遍。"),
+        page(talk(SHEN, "桥班写车到哪一格，档房写哪卷要复核。", "我到西头值一班，照新规记下第一辆药车离桥的实刻。"),
              sprite=SHEN[1], index=SHEN[2], fixed=False, on=FINISHED, outcome=PUBLIC),
         page(talk(SHEN, "我把自己的两次落款都交给三站了。",
                   "换岗先交空牌，两边看过才抬下一趟。"),
