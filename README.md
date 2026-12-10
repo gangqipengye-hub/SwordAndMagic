@@ -61,7 +61,7 @@ v4.9.9 会在敌人的攻击结算前处理当帧的举盾和闪避。玩家同�
 
 ## 验证
 
-故事逻辑测试可直接运行 `python tools/test_river_replies.py`。离线手感测试不需要游戏工程，可运行：
+故事逻辑测试可直接运行 `python tools/test_river_replies.py` 和 `python tools/test_story_hooks.py`。移动与战斗输入的离线回归运行 `python tools/test_action_invariants.py`（需要 Node，不需要 RPG Maker 编辑器）。其余离线手感测试不需要游戏工程，可运行：
 
 ```text
 node tools/test_walk_tile_arrival.js

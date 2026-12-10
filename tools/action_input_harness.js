@@ -1,8 +1,8 @@
 /**
- * Engine stub for offline movement checks. RPG Maker MV is not loaded.
- * ZeldaActionRPG.js is evaluated as shipped. A harness frame still settles a
- * step immediately; tools/measure_corner_heading.js advances real coordinates
- * with distancePerFrame instead.
+ * Engine stub for offline movement and combat input checks. RPG Maker MV is
+ * not loaded. ZeldaActionRPG.js is evaluated as shipped. A harness frame still
+ * settles a step immediately; tools/measure_corner_heading.js advances real
+ * coordinates with distancePerFrame instead.
  */
 "use strict";
 
@@ -436,4 +436,390 @@ function makeEngine(pluginFile) {
     };
 }
 
-module.exports = { makeEngine };
+function run() {
+    const engine = makeEngine();
+    const { actor, trace, press, release, tap, frame, reset, wall, enemyHere, interactable, pose } = engine;
+    const right = 39, left = 37, down = 40, up = 38, shift = 16, sword = 74, guard = 76, ok = 32;
+    const result = {};
+
+    reset();
+    press(right);
+    press(down);
+    result.latestDirection = [$gamePlayer.getInputDirection()];
+    release(down);
+    result.latestDirection.push($gamePlayer.getInputDirection());
+    press(down);
+    press(68); // D is another Right and must not steal priority from Down.
+    result.aliasKeepsLatest = $gamePlayer.getInputDirection();
+    release(right);
+    result.aliasSurvivesArrowRelease = $gamePlayer.getInputDirection();
+    release(down);
+    result.aliasBecomesRight = $gamePlayer.getInputDirection();
+    release(68);
+
+    reset();
+    press(right);
+    press(65); // A reverses to Left.
+    result.reverseBeatsEarlier = $gamePlayer.getInputDirection();
+    release(65);
+    result.earlierReturns = $gamePlayer.getInputDirection();
+
+    reset();
+    wall(8);
+    press(right);
+    press(up);
+    frame();
+    result.cornerSlide = pose();
+    $gameMap._walls.delete("6,5,8");
+    frame();
+    result.cornerOpens = pose();
+    release(right);
+    release(up);
+
+    reset();
+    wall(4);
+    press(right);
+    press(left);
+    frame();
+    result.oppositeDoesNotReverse = pose();
+    release(right);
+    release(left);
+
+    reset();
+    wall(8);
+    const blocker = Object.create(Game_Event.prototype);
+    blocker.x = 5;
+    blocker.y = 4;
+    blocker._erased = false;
+    blocker._priorityType = 1;
+    $gameMap._events.push(blocker);
+    press(right);
+    press(up);
+    frame();
+    result.eventPreventsSlide = pose();
+    release(right);
+    release(up);
+
+    reset();
+    const solid = Object.create(Game_Event.prototype);
+    solid.x = 5;
+    solid.y = 4;
+    solid._erased = false;
+    solid._priorityType = 1;
+    $gameMap._events.push(solid);
+    press(right);
+    press(up);
+    frame();
+    result.passableEventDoesNotSlide = pose();
+    release(right);
+    release(up);
+
+    reset();
+    wall(8);
+    press(left);
+    press(right);
+    press(up);
+    frame();
+    result.newestLateral = pose();
+    release(left);
+    release(right);
+    release(up);
+
+    reset();
+    $gameMap._arpgDashCd = 7;
+    tap(shift);
+    result.bufferAtLastWindow = {
+        queued: $gameTemp._arpgQueuedDash,
+        cooling: $gameMap._arpgDashCd,
+        dashing: $gameMap._arpgDashFrames > 0,
+    };
+    for (let i = 0; i < 8 && !$gameMap._arpgDashFrames; i++) frame();
+    result.bufferedDashFires = { dir: $gameMap._arpgDashDir, dashing: $gameMap._arpgDashFrames > 0, pose: pose() };
+
+    reset();
+    $gameMap._arpgDashCd = 8;
+    tap(shift);
+    const queuedTooEarly = $gameTemp._arpgQueuedDash;
+    for (let i = 0; i < 10; i++) frame();
+    result.bufferOneFrameEarly = { queued: queuedTooEarly, dashed: $gameMap._arpgDashFrames > 0 || $gameMap._arpgDashCd > 20 };
+
+    reset();
+    press(shift);
+    frame();
+    $gameMap._arpgDashFrames = 0;
+    $gameMap._arpgDashSteps = 0;
+    $gamePlayer._moving = 0;
+    $gameMap._arpgDashCd = 6;
+    $gameTemp._arpgShiftDown = true;
+    frame();
+    result.heldShiftDoesNotRetrigger = $gameTemp._arpgQueuedDash || 0;
+    release(shift);
+
+    reset();
+    press(shift);
+    release(shift);
+    frame();
+    result.quickShiftBeforeFrame = { dir: $gameMap._arpgDashDir, pose: pose(), dashing: $gameMap._arpgDashFrames > 0 };
+
+    reset();
+    $gameMap._arpgDashCd = 7;
+    tap(shift);
+    $gameTemp.setDestination(8, 7);
+    result.clickClearsQueuedDash = $gameTemp._arpgQueuedDash || 0;
+
+    reset();
+    $gameMap._arpgDashCd = 7;
+    tap(shift);
+    $gameTemp._arpgPointerX = 7;
+    $gameTemp._arpgPointerY = 5;
+    TouchInput._mousePressed = true;
+    TouchInput._triggered = false;
+    $gameTemp.setDestination(7, 5);
+    result.repeatedClickKeepsQueue = $gameTemp._arpgQueuedDash || 0;
+    TouchInput.clear();
+
+    reset();
+    $gameTemp.setDestination(5, 8);
+    press(down);
+    press(shift);
+    frame();
+    result.shiftOverridesClick = {
+        destination: $gameTemp.isDestinationValid(),
+        dir: $gameMap._arpgDashDir,
+        pose: pose(),
+    };
+    release(down);
+    release(shift);
+
+    reset();
+    $gameMap._arpgDashCd = 7;
+    tap(shift);
+    Input.clear();
+    for (let i = 0; i < 8; i++) frame();
+    result.focusClearsDash = { queued: $gameTemp._arpgQueuedDash || 0, dashed: $gameMap._arpgDashFrames > 0 };
+
+    reset();
+    press(shift, { location: 1 });
+    frame();
+    const firstDash = $gameMap._arpgDashDir;
+    press(shift, { location: 2 });
+    release(shift, { location: 2 });
+    frame();
+    result.secondShiftDoesNotQueue = {
+        first: firstDash,
+        queued: $gameTemp._arpgQueuedDash || 0,
+        stillHeld: Input.isPressed("shift"),
+    };
+    release(shift, { location: 1 });
+
+    reset();
+    wall(8);
+    press(right);
+    press(up);
+    press(shift);
+    frame();
+    result.cornerDodge = { dir: $gameMap._arpgDashDir, pose: pose(), cooling: $gameMap._arpgDashCd > 0 };
+    release(right);
+    release(up);
+    release(shift);
+
+    reset();
+    wall(8);
+    press(up);
+    press(shift);
+    frame();
+    result.blockedDodgeDoesNotSlide = {
+        dir: $gameMap._arpgDashDir,
+        dashing: $gameMap._arpgDashFrames > 0,
+        pose: pose(),
+    };
+    release(up);
+    release(shift);
+
+    reset();
+    press(guard);
+    frame();
+    const guarding = { on: $gameMap._arpgGuarding, fixed: $gamePlayer.isDirectionFixed(), dir: $gamePlayer.direction() };
+    release(guard);
+    press(down);
+    frame();
+    result.guardReleaseTurnsImmediately = {
+        before: guarding,
+        after: { on: $gameMap._arpgGuarding, fixed: $gamePlayer.isDirectionFixed(), pose: pose() },
+    };
+    release(down);
+
+    function advanceToEnemyStrike(foe) {
+        for (let i = 0; i < 30 && foe._arpg.meleeWindup !== 1; i++) {
+            frame();
+        }
+        trace.order = [];
+        trace.hurt = null;
+    }
+
+    reset();
+    const foe = enemyHere();
+    advanceToEnemyStrike(foe);
+    frame();
+    result.unguardedHit = { hp: actor.hp, stun: foe._arpg.stunTimer, order: trace.order.slice() };
+
+    reset();
+    const guardedFoe = enemyHere();
+    advanceToEnemyStrike(guardedFoe);
+    press(guard);
+    frame();
+    result.sameFrameGuard = {
+        hp: actor.hp,
+        stun: guardedFoe._arpg.stunTimer,
+        order: trace.order.slice(),
+        hurt: trace.hurt,
+    };
+    release(guard);
+
+    reset();
+    const dodgedFoe = enemyHere();
+    advanceToEnemyStrike(dodgedFoe);
+    $gamePlayer._moving = 1;
+    press(right);
+    press(shift);
+    frame();
+    result.sameFrameDodge = {
+        hp: actor.hp,
+        stun: dodgedFoe._arpg.stunTimer,
+        order: trace.order.slice(),
+        hurt: trace.hurt,
+        dir: $gameMap._arpgDashDir,
+    };
+    release(right);
+    release(shift);
+
+    reset();
+    tap(sword);
+    result.tapSlash = { slashes: trace.slashes.map(hit => hit.dir), spins: trace.spins.length };
+
+    reset();
+    press(sword);
+    for (let i = 0; i < 25; i++) frame();
+    const shortCharge = $gameMap._arpgChargeFrames;
+    release(sword);
+    frame();
+    result.shortHoldDoesNotSpin = { charge: shortCharge, spins: trace.spins.length, slashes: trace.slashes.length };
+
+    reset();
+    press(sword);
+    for (let i = 0; i < 26; i++) frame();
+    const longCharge = $gameMap._arpgChargeFrames;
+    release(sword);
+    frame();
+    result.longHoldSpins = { charge: longCharge, spins: trace.spins.length, slashes: trace.slashes.length };
+
+    reset();
+    tap(sword);
+    $gameMap._arpgSwordCd = 7;
+    tap(sword);
+    result.swordBufferAccepted = {
+        queued: $gameTemp._arpgQueuedSword,
+        cooling: $gameMap._arpgSwordCd,
+        slashes: trace.slashes.length,
+    };
+    for (let i = 0; i < 8 && trace.slashes.length < 2; i++) frame();
+    result.swordBufferFires = trace.slashes.length;
+
+    reset();
+    tap(sword);
+    $gameMap._arpgSwordCd = 8;
+    tap(sword);
+    const earlyQueue = $gameTemp._arpgQueuedSword;
+    for (let i = 0; i < 10; i++) frame();
+    result.swordBufferRejected = { queued: earlyQueue, slashes: trace.slashes.length };
+
+    reset();
+    press(right);
+    press(shift);
+    frame();
+    release(shift);
+    press(down);
+    press(sword);
+    frame();
+    const duringDash = { queued: $gameTemp._arpgQueuedSword, slashes: trace.slashes.length, dashing: $gameMap._arpgDashFrames > 0 };
+    release(right);
+    release(down);
+    release(sword);
+    for (let i = 0; i < 8 && !trace.slashes.length; i++) frame();
+    result.slashAfterDodgeTurn = { duringDash, slash: trace.slashes[0] || null };
+
+    reset();
+    $gameMap._arpgDashFrames = 2;
+    $gameMap._arpgDashSteps = 1;
+    $gameMap._arpgHitstop = 2;
+    $gameTemp._arpgQueuedSword = "spin";
+    tap(sword);
+    result.spinSurvivesExtraTap = $gameTemp._arpgQueuedSword;
+
+    reset();
+    $gameMap._arpgDashCd = 7;
+    tap(shift);
+    $gamePlayer._canMove = false;
+    frame();
+    result.cannotMoveClearsDash = $gameTemp._arpgQueuedDash || 0;
+
+    reset();
+    tap(sword);
+    $gameMap._arpgSwordCd = 7;
+    press(sword);
+    frame();
+    Input.clear();
+    for (let i = 0; i < 8; i++) frame();
+    result.focusClearsSword = { queued: $gameTemp._arpgQueuedSword, slashes: trace.slashes.length };
+
+    reset();
+    interactable(6, 5);
+    press(ok);
+    const acted = $gamePlayer.triggerButtonAction();
+    frame();
+    result.spaceInteracts = {
+        acted,
+        started: $gameMap.eventsXy(6, 5)[0]._started,
+        queued: $gameTemp._arpgQueuedSword,
+        slashes: trace.slashes.length,
+    };
+    release(ok);
+
+    reset();
+    interactable(6, 5);
+    press(right);
+    press(shift);
+    frame();
+    release(shift);
+    press(ok);
+    const dashActed = $gamePlayer.triggerButtonAction();
+    frame();
+    result.spaceDuringDashStillInteracts = {
+        acted: dashActed,
+        queued: $gameTemp._arpgQueuedSword,
+        slashes: trace.slashes.length,
+        started: $gameMap.eventsXy(6, 5)[0]._started,
+    };
+    release(right);
+    release(ok);
+
+    reset();
+    $gameMessage._busy = true;
+    press(sword);
+    frame();
+    result.dialogueBlocksSword = { queued: $gameTemp._arpgQueuedSword, slashes: trace.slashes.length };
+    release(sword);
+
+    return result;
+}
+
+if (require.main === module) {
+    try {
+        process.stdout.write(JSON.stringify(run()));
+    } catch (error) {
+        console.error(error && error.stack || error);
+        process.exit(1);
+    }
+}
+
+module.exports = { makeEngine, run };
