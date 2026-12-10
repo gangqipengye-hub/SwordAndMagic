@@ -95,6 +95,7 @@ FIELD_TRIAL = r"""() => {
     }
 
     ConfigManager.alwaysDash = false;
+    frame();
     const stepFrames = tileFrames();
     const corner = find((x, y, turn, straight) =>
         !player.isMapPassable(x, y, turn) && open(x, y, straight) && open(...next(x, y, straight), turn));

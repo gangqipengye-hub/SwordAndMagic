@@ -45,8 +45,8 @@ CHORD_TRIAL = r"""() => {
     for (let y = 2; y < map.height() - 2 && !start; y++) {
         for (let x = 3; x < map.width() - 3; x++) {
             if ([-2, -1, 0, 1, 2, 3].every(offset => empty(x + offset, y)) &&
-                    [-2, -1, 0, 1, 2].every(offset => player.canPass(x + offset, y, 6)) &&
-                    player.canPass(x + 1, y, 2) && empty(x + 1, y + 1)) {
+                    [-2, -1, 0, 1, 2].every(offset => player.canPass(x + offset, y, 6) && player.canPass(x + offset, y, 4)) &&
+                    player.canPass(x, y, 2) && empty(x, y + 1)) {
                 start = [x, y];
                 break;
             }
@@ -57,6 +57,7 @@ CHORD_TRIAL = r"""() => {
     const position = () => [player.x - x, player.y - y, player.direction()];
     const result = {};
     ConfigManager.alwaysDash = false;
+    frame();
     const stepFrames = tileFrames();
     function reset() {
         Input.clear();

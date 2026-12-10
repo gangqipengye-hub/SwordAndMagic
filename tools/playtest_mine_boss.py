@@ -38,6 +38,7 @@ MINE_TRIAL = r"""() => {
     const hero = $gameParty.leader();
     Input.clear();
     ConfigManager.alwaysDash=false;
+    frame();
     const stepFrames = (() => {
         const step = p.distancePerFrame();
         let remain = 1, frames = 0;

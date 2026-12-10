@@ -31,12 +31,12 @@
   "tools/playtest_action_feel.py": "e2cd0f4b06fffa0ee8617a7637dc0306540ee34f8ee5913e079792500fd1fcec",
   "tools/playtest_action_save_migration.py": "4cab6f2ef3ed7cec283b6428cb0193b3997d69092bb245d7c20aaa8cd3052004",
   "tools/playtest_direction_aliases.py": "19a27ffec7cb2cd854ff67a290493381a5ebe05aae678b3e502aba119c019237",
-  "tools/playtest_movement_chords.py": "f09c095bcb9bb9c42268aa593b8ef62fd79c90abbcf6860b0465a2958684343b",
+  "tools/playtest_movement_chords.py": "9b8efb30f45a7192c7c3d9a2109eaeefc7341b8445c4f057b225076d54e7ccbe",
   "tools/playtest_dodge_buffer.py": "4177dfdbe7099d3072b2094f9fdddc41c789337a77c2053aff3ab3f9d65e32fe",
-  "tools/playtest_corner_walk.py": "cb92f64fb18a2b72556f13b4abd7df763febf32859420deb9405cc2034dc6864",
+  "tools/playtest_corner_walk.py": "38fda98f2d9ac754992372df72a32aecdfd7ba555977d394457cdc0b70884985",
   "tools/playtest_dodge_transitions.py": "f8eb735b935d2e6d4565d5a6dbc25ef073b90aee0474717269994a2ebf971825",
   "tools/playtest_combat_landing.py": "143c7f3d5b41282c1c373239daad4bc7a8442e0f0921fa4a41d8ba05fea9b816",
-  "tools/playtest_mine_boss.py": "a225713f7c3532c5b4482090b4b8b5686a8f54b7c97db78f886b4b162a2b9c76",
+  "tools/playtest_mine_boss.py": "1d3daf4ca1021bd14542bbc4ca4f6e271dd32abad4f697bdf207cba0c0e8a002",
   "tools/action_input_harness.js": "ea208ab7b9f0796cb674e4a75f4dbbd7391b039dceb01c43d727e044fb29aa93",
   "tools/measure_corner_heading.js": "9775f90fd2acc7bb386b04b81181fc709cd6acddb80204e6fbb18bf0409c2670",
   "tools/measure_turn_response.js": "84bb5e469b8563fad8f106c413561ad6d8b13371048ca96f29b521cccc6d13bf",
@@ -54,5 +54,6 @@
   "tools/test_sword_cadence_projectiles.js": "15639250e16c45e5aed3f19645cc41a11a58c56722cad88da989b44e54331465",
   "tools/test_sword_cadence_projectiles.py": "14579dd3f183cca22bfe32b005f0b6b44e89f5c30f1e6daee206f8eeb44b5680",
   "tools/test_touch_input_sync.js": "a894caeaa44d27b61b16937bcf549fab7983621c80fbb39971a5d5be93c389b0",
-  "tools/test_touch_input_sync.py": "128e41b9f8e0b364844ec869eedc44fac8b9f7764cdaf0a21b78d4079484aa50"
+  "tools/test_touch_input_sync.py": "128e41b9f8e0b364844ec869eedc44fac8b9f7764cdaf0a21b78d4079484aa50",
+  "tools/playtest_touch_feel.py": "c33bcbb21ae2ad8d8cc144a8eee8c36d69c96c2e555f900a67119a74330e87b2"
 }
