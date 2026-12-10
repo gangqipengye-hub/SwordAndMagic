@@ -2,7 +2,7 @@
 // SimpleQuestTracker.js
 //=============================================================================
 /*:
- * @plugindesc v1.0.2 公会委托追踪 HUD 与菜单委托板（基于开关与变量自动驱动）
+ * @plugindesc v1.0.3 公会委托追踪 HUD 与菜单委托板（基于开关与变量自动驱动）
  * @author RPG Maker MV 1.6.3 专家
  *
  * @param HudWidth
@@ -85,6 +85,8 @@
     // Switch and variable ids shared with the chapter plugins. Values are unchanged.
     var DECISION = 11;
     var PUBLIC_ROUTE = 1;
+    var SEALED_ROUTE = 2;
+    var FLOW_DIR = 12;
     var HEARING_STEP = 13;
     var LINK_COUNT = 20;
     var HELD_TYPE = 21;
@@ -92,8 +94,10 @@
     var SLOT_COUNT = 4;
     var PLATE_TIMES = ['', '21:12', '21:24', '21:27', '21:30'];
     var WORK_POS = 26;
+    var WORK_ON_MAIN = 1;
     var WORK_IN_SIDING = 2;
     var CASE_CLOSED = 78;
+    var WEST_VALVE = 72;
     var SLUICE_DOOR = 73;
     var SLUICE_CLUES = [74, 75, 76];
     var TESTIMONY = 77;
@@ -128,6 +132,7 @@
     var TUBE_FOUND = 117;
     var RULE_READ = 118;
     var OFFICE_MAP = 24;
+    var TURNOUT_SWITCHED = 110;
 
     function countSwitches(ids) {
         var total = 0;
@@ -293,19 +298,27 @@
             getProgressInfo: function() {
                 var mapId = $gameMap ? $gameMap.mapId() : 0;
                 var result = $gameVariables.value(DECISION);
-                if (mapId === PUBLIC_HALL) {
+                var routeDone = $gameSwitches.value(ROUTE_DONE);
+                var hearing = $gameSwitches.value(HEARING_STARTED) ||
+                    $gameSwitches.value(HALL_GUARDS[0]) ||
+                    $gameSwitches.value(HALL_GUARDS[1]);
+                if (!routeDone && (mapId === PUBLIC_HALL || (result === PUBLIC_ROUTE && hearing))) {
                     var cleared = countSwitches(HALL_GUARDS);
                     return { text: cleared === HALL_GUARDS.length ? '经公验铜门进入回廊' :
                         $gameSwitches.value(HEARING_STARTED) ? '击退守档卫兵 (' + cleared + '/2)' : '到正门公验台递交回执', ready: false };
                 }
-                if (mapId === SERVICE_CHANNEL) {
-                    return { text: $gameSwitches.value(SERVICE_BOLT) ? '改向过东桥，查检修盖板' :
-                        '改向过西桥，打开检修插销', ready: false };
+                var flow = $gameVariables.value(FLOW_DIR);
+                var bolt = $gameSwitches.value(SERVICE_BOLT);
+                if (!routeDone && (mapId === SERVICE_CHANNEL || (result === SEALED_ROUTE && (bolt || flow !== 0)))) {
+                    if (!bolt) {
+                        return { text: flow === 1 ? '到西室打开检修插销' : '引水向东，抬起西桥', ready: false };
+                    }
+                    return { text: flow === 2 ? '过东桥，打开检修盖板' : '引水向西，抬起东桥', ready: false };
                 }
-                if (mapId === 7 && $gameSwitches.value(CASE_CLOSED) && !$gameSwitches.value(ROUTE_DONE)) {
+                if ($gameSwitches.value(CASE_CLOSED) && !routeDone) {
                     return { text: result === PUBLIC_ROUTE ? '去古道西门参加公验' : '去古道西门找检修支渠', ready: false };
                 }
-                if (mapId === 8 && $gameSwitches.value(ROUTE_DONE) && result === PUBLIC_ROUTE && !$gameSwitches.value(SPIKES_OFF)) {
+                if (mapId === 8 && routeDone && result === PUBLIC_ROUTE && !$gameSwitches.value(SPIKES_OFF)) {
                     return { text: '可拉动公验检修柄停用地刺', ready: false };
                 }
                 var doorA = ($gameSwitches && $gameSwitches.value(46) && $gameSwitches.value(47)) ? 1 : 0;
@@ -369,7 +382,10 @@
                     return { text: '带着证词回公会找米拉', ready: true };
                 }
                 if (!$gameSwitches.value(SLUICE_DOOR)) {
-                    return { text: '到旧引水所打开检修门', ready: false };
+                    return {
+                        text: $gameSwitches.value(WEST_VALVE) ? '关闭东阀，打开检修门' : '打开西阀，放走管内压力',
+                        ready: false
+                    };
                 }
                 var clues = countSwitches(SLUICE_CLUES);
                 return {
@@ -410,7 +426,7 @@
             description: '查阅北堤接运坡或三站联络亭的记录，找到那晚的三副担架，向医师秦禾核对经过。',
             getProgressInfo: function() {
                 if ($gameSwitches.value(DIKE_DONE)) return { text: '北堤医棚已归档', ready: true };
-                if ($gameMap.mapId() === WARD_MAP) return { text: '向医师秦禾核对当夜记录', ready: true };
+                if ($gameMap && $gameMap.mapId() === WARD_MAP) return { text: '向医师秦禾核对当夜记录', ready: true };
                 if ($gameVariables.value(DECISION) === PUBLIC_ROUTE) {
                     var task = $gameSwitches.value(CART_ARRIVED) ? '去高台门找医师秦禾' :
                         $gameSwitches.value(CART_LOADED) ? '推着担架上高台格' : '把空担架推到中转格';
@@ -433,10 +449,9 @@
             description: '追查高台药车的放行记录，向岑望核对「人员已清」的笔迹和用途。',
             getProgressInfo: function() {
                 if ($gameSwitches.value(LEDGER_DONE)) return { text: '夜签补写已归档', ready: true };
-                if ($gameMap.mapId() === DUTY_MAP) {
-                    var readOrder = $gameSwitches.value(ORDER_READ);
-                    return { text: readOrder ? '向岑望核对补写经过' : '查右桌的高台补药签', ready: readOrder };
-                }
+                if ($gameSwitches.value(ORDER_READ)) return { text: '向岑望核对补写经过', ready: true };
+                var mapId = $gameMap ? $gameMap.mapId() : 0;
+                if (mapId === DUTY_MAP) return { text: '查右桌的高台补药签', ready: false };
                 if ($gameVariables.value(DECISION) === PUBLIC_ROUTE) {
                     if ($gameSwitches.value(PROOF_PRINTED)) return { text: '带校样从北门进值房', ready: false };
                     var filled = filledSlots();
@@ -460,13 +475,19 @@
             description: '循第二趟药车的放行单追查单桥临规，向沈栖核对临规和续签的来历。',
             getProgressInfo: function() {
                 if ($gameSwitches.value(BRIDGE_DONE)) return { text: '单桥临规已归档', ready: true };
-                if ($gameMap.mapId() === OFFICE_MAP) {
-                    var readRule = $gameSwitches.value(RULE_READ);
-                    return { text: readRule ? '向沈栖核对旧规' : '去右桌读夜规续签单', ready: readRule };
-                }
+                if ($gameSwitches.value(RULE_READ)) return { text: '向沈栖核对旧规', ready: true };
+                var mapId = $gameMap ? $gameMap.mapId() : 0;
+                if (mapId === OFFICE_MAP) return { text: '去右桌读夜规续签单', ready: false };
                 if ($gameVariables.value(DECISION) === PUBLIC_ROUTE) {
                     if ($gameSwitches.value(TRIAL_DONE)) return { text: '带试行记录进值房', ready: false };
-                    if ($gameVariables.value(WORK_POS) !== WORK_IN_SIDING) return { text: '调检修车进北侧避让湾', ready: false };
+                    var pos = $gameVariables.value(WORK_POS);
+                    if (pos === WORK_ON_MAIN) return { text: '把检修车退回轨岔', ready: false };
+                    if (pos !== WORK_IN_SIDING) {
+                        return {
+                            text: $gameSwitches.value(TURNOUT_SWITCHED) ? '调检修车进北侧避让湾' : '把轨岔拨向北侧避让湾',
+                            ready: false
+                        };
+                    }
                     if (!$gameSwitches.value(OLD_GATE_REFUSED)) return { text: '试旧闸，留下拒放记录', ready: false };
                     return { text: $gameSwitches.value(BRIDGE_CARD) ? '用桥牌放行药车' : '在凭据夹换用桥牌', ready: false };
                 }
@@ -1060,4 +1081,13 @@
         }
         this._listWindow.activate();
     };
+
+    if (typeof globalThis !== 'undefined' && globalThis.__SIMPLE_QUEST_TRACKER_TEST__) {
+        globalThis.__SIMPLE_QUEST_TRACKER_TEST__ = {
+            QUEST_DATABASE: QUEST_DATABASE,
+            QuestManager: QuestManager,
+            Window_QuestHud: Window_QuestHud,
+            questDataRevision: function() { return _questDataRevision; }
+        };
+    }
 })();
