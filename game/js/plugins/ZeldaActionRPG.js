@@ -431,6 +431,27 @@
         return info;
     }
 
+    function arpgRecoveryItem(id) {
+        return ($dataItems && $dataItems[id]) ? $dataItems[id] : null;
+    }
+
+    function countArpgRecoveryItems() {
+        if (!$gameParty) return 0;
+        var total = 0;
+        var ids = [1, 2, 12, 13];
+        for (var i = 0; i < ids.length; i++) {
+            var item = arpgRecoveryItem(ids[i]);
+            if (item) total += $gameParty.numItems(item);
+        }
+        return total;
+    }
+
+    function elementContactFlag(rate) {
+        if (rate > 1.05) return 'weak';
+        if (rate < 0.95) return 'resist';
+        return 'normal';
+    }
+
     //=========================================================================
     // $gameSystem 扩展
     //=========================================================================
@@ -1344,34 +1365,56 @@
 
             if (p.fromHero) {
                 var enemies = this.events().filter(function(e) { return e && e.isArpgEnemy(); });
+                var nearestEnemy = null;
+                var nearestEnemyDist = 0.92;
                 for (var j = 0; j < enemies.length; j++) {
                     var ev = enemies[j];
-                    if (Math.hypot(ev._realX - p.x, ev._realY - p.y) < 0.92) {
-                        this.applyHeroProjectileHit(p, ev);
-                        hit = true;
-                        break;
+                    var edist = Math.hypot(ev._realX - p.x, ev._realY - p.y);
+                    if (edist < nearestEnemyDist) {
+                        nearestEnemy = ev;
+                        nearestEnemyDist = edist;
                     }
+                }
+                if (nearestEnemy) {
+                    this.applyHeroProjectileHit(p, nearestEnemy);
+                    hit = true;
                 }
                 if (!hit) {
                     var evs = this.events();
+                    var prop = null;
+                    var propDist = Infinity;
+                    var propAction = '';
                     for (var b = 0; b < evs.length; b++) {
                         var cev = evs[b];
                         if (!cev) continue;
-                        if (cev.isArpgBreakable() && Math.hypot(cev._realX - p.x, cev._realY - p.y) < 0.85) {
-                            this.breakArpgProp(cev);
-                            hit = true;
-                            break;
+                        var cdist = Math.hypot(cev._realX - p.x, cev._realY - p.y);
+                        var action = '';
+                        var reach = 0;
+                        if (cev.isArpgBreakable()) {
+                            action = 'break';
+                            reach = 0.85;
+                        } else if (p.elemId === 2 && cev.isArpgTorch()) {
+                            action = 'torch';
+                            reach = 0.92;
+                        } else if (cev.isArpgCracked()) {
+                            action = 'crack';
+                            reach = 0.92;
                         }
-                        if (p.elemId === 2 && cev.isArpgTorch() && Math.hypot(cev._realX - p.x, cev._realY - p.y) < 0.92) {
-                            this.igniteArpgTorch(cev);
-                            hit = true;
-                            break;
+                        if (action && cdist < reach && cdist < propDist) {
+                            prop = cev;
+                            propDist = cdist;
+                            propAction = action;
                         }
-                        if (cev.isArpgCracked() && Math.hypot(cev._realX - p.x, cev._realY - p.y) < 0.92) {
-                            this.hitArpgCracked(cev, p.kind === 'spell');
-                            hit = true;
-                            break;
-                        }
+                    }
+                    if (propAction === 'break') {
+                        this.breakArpgProp(prop);
+                        hit = true;
+                    } else if (propAction === 'torch') {
+                        this.igniteArpgTorch(prop);
+                        hit = true;
+                    } else if (propAction === 'crack') {
+                        this.hitArpgCracked(prop, p.kind === 'spell');
+                        hit = true;
                     }
                 }
             } else {
@@ -1897,7 +1940,7 @@
                 var dmg = Math.round(raw);
                 if (rate > 1.05 || ev._arpg.isBoss) heavyHit = true;
                 this.registerArpgComboHit();
-                this.damageArpgEnemy(ev, dmg, rate > 1.05 ? 'weak' : (rate < 0.95 ? 'resist' : 'normal'), elemId);
+                this.damageArpgEnemy(ev, dmg, elementContactFlag(rate), elemId);
                 this.knockbackArpgEnemy(ev, v.x, v.y);
                 this.applyArpgHitRecoil(ev, v.x, v.y);
                 this.spawnArpgSparks(ev._realX, ev._realY, 16, [vis.rim, vis.core, '#ffd700'], 0.18, baseAng, 1.3);
@@ -1981,7 +2024,7 @@
                 var rate = getEnemyElementRate(ev._arpg.db, elemId);
                 var dmg = Math.round(Math.max(1, (actor.atk * 3.8 - ev._arpg.def * 0.9) * rate * (0.95 + Math.random() * 0.12)));
                 this.registerArpgComboHit();
-                this.damageArpgEnemy(ev, dmg, rate > 1.05 ? 'weak' : 'normal', elemId);
+                this.damageArpgEnemy(ev, dmg, elementContactFlag(rate), elemId);
                 this.knockbackArpgEnemy(ev, dx, dy);
                 this.applyArpgHitRecoil(ev, dx, dy);
                 hitCount++;
@@ -2048,14 +2091,18 @@
         var item = null;
         var healHp = 0;
         var healMp = 0;
-        if ($gameParty.numItems($dataItems[1]) > 0 && actor.hp < actor.mhp) {
-            item = $dataItems[1]; healHp = 120;
-        } else if ($gameParty.numItems($dataItems[2]) > 0 && actor.hp < actor.mhp) {
-            item = $dataItems[2]; healHp = 250;
-        } else if ($dataItems[12] && $gameParty.numItems($dataItems[12]) > 0) {
-            item = $dataItems[12]; healHp = 160; healMp = 25;
-        } else if ($dataItems[13] && $gameParty.numItems($dataItems[13]) > 0) {
-            item = $dataItems[13]; healHp = 90; healMp = 40;
+        var basic = arpgRecoveryItem(1);
+        var greater = arpgRecoveryItem(2);
+        var tea = arpgRecoveryItem(12);
+        var ration = arpgRecoveryItem(13);
+        if (basic && $gameParty.numItems(basic) > 0 && actor.hp < actor.mhp) {
+            item = basic; healHp = 120;
+        } else if (greater && $gameParty.numItems(greater) > 0 && actor.hp < actor.mhp) {
+            item = greater; healHp = 250;
+        } else if (tea && $gameParty.numItems(tea) > 0) {
+            item = tea; healHp = 160; healMp = 25;
+        } else if (ration && $gameParty.numItems(ration) > 0) {
+            item = ration; healHp = 90; healMp = 40;
         }
         if (!item) {
             SoundManager.playBuzzer();
@@ -2063,12 +2110,17 @@
             return;
         }
         $gameParty.loseItem(item, 1);
+        var beforeHp = actor.hp;
+        var beforeMp = actor.mp;
         if (healHp > 0) actor.gainHp(healHp);
         if (healMp > 0) actor.gainMp(healMp);
+        var parts = [];
+        if (actor.hp - beforeHp > 0) parts.push('+' + (actor.hp - beforeHp) + ' HP');
+        if (actor.mp - beforeMp > 0) parts.push('+' + (actor.mp - beforeMp) + ' MP');
         AudioManager.playSe({ name: 'Heal1', pan: 0, pitch: 100, volume: 90 });
         this.spawnArpgSparks($gamePlayer._realX, $gamePlayer._realY, 8, ['#7ae582', '#ffffff'], 0.07);
-        var label = item.id === 12 ? ('秘制红茶! +' + healHp + 'HP') : ('+' + healHp + ' HP');
-        this.spawnArpgPopup($gamePlayer._realX, $gamePlayer._realY - 0.9, label, '#7ae582');
+        var name = item.id === 12 ? '秘制红茶! ' : (item.id === 13 ? '战地干粮! ' : '');
+        this.spawnArpgPopup($gamePlayer._realX, $gamePlayer._realY - 0.9, name + parts.join(' '), '#7ae582');
     };
 
     Game_Map.prototype.applyHeroProjectileHit = function(proj, ev) {
@@ -2096,14 +2148,14 @@
 
         if (proj.kind === 'beam') {
             dmg = Math.max(1, Math.round((actor.atk * 2.4 - ev._arpg.def * 0.85) * rate * (proj.mult || 0.72)));
-            this.damageArpgEnemy(ev, dmg, rate > 1.05 ? 'weak' : (rate < 0.95 ? 'resist' : 'normal'), elemId);
+            this.damageArpgEnemy(ev, dmg, elementContactFlag(rate), elemId);
             this.applyArpgHitRecoil(ev, proj.vx, proj.vy);
             this.spawnArpgSparks(ev._realX, ev._realY, 10, [proj.color || '#ffffff', proj.core || '#ffffff', '#ffd700'], 0.13);
             return;
         }
 
         dmg = Math.max(1, Math.round((actor.mat * 3.4 - ev._arpg.mdf * 1.1) * rate * (0.95 + Math.random() * 0.1)));
-        this.damageArpgEnemy(ev, dmg, rate > 1.05 ? 'weak' : (rate < 0.95 ? 'resist' : 'normal'), elemId);
+        this.damageArpgEnemy(ev, dmg, elementContactFlag(rate), elemId);
         this.applyArpgHitRecoil(ev, proj.vx, proj.vy);
         this.spawnArpgSparks(ev._realX, ev._realY, 10, [proj.color || '#ffffff', '#ffffff'], 0.12);
 
@@ -2126,7 +2178,7 @@
                 var r2 = getEnemyElementRate(o._arpg.db, 4);
                 var d2 = Math.max(1, Math.round((actor.mat * 2.5 - o._arpg.mdf * 1.0) * r2));
                 this.applyArpgHitRecoil(o, o._realX - ev._realX, o._realY - ev._realY);
-                this.damageArpgEnemy(o, d2, r2 > 1.05 ? 'weak' : 'normal', 4);
+                this.damageArpgEnemy(o, d2, elementContactFlag(r2), 4);
                 this.spawnArpgSparks(o._realX, o._realY, 8, ['#ffee44', '#ffffff'], 0.11);
             }
         }
@@ -2322,9 +2374,11 @@
         if (st.db && Array.isArray(st.db.dropItems)) {
             for (var i = 0; i < st.db.dropItems.length; i++) {
                 var drop = st.db.dropItems[i];
-                if (drop.kind === 1 && $dataItems[drop.dataId] && Math.random() < (1.0 / drop.denominator)) {
-                    $gameParty.gainItem($dataItems[drop.dataId], 1);
-                    this.spawnArpgPopup(ev._realX, ev._realY - 1.1, '获得 ' + $dataItems[drop.dataId].name, '#66d9ff');
+                var dropTable = drop.kind === 1 ? $dataItems : drop.kind === 2 ? $dataWeapons : drop.kind === 3 ? $dataArmors : null;
+                var gained = dropTable && dropTable[drop.dataId];
+                if (gained && Math.random() * drop.denominator < 1) {
+                    $gameParty.gainItem(gained, 1);
+                    this.spawnArpgPopup(ev._realX, ev._realY - 1.1, '获得 ' + gained.name, '#66d9ff');
                 }
             }
         }
@@ -2900,14 +2954,18 @@
         }
     }
 
-    var _Game_Player_locate = Game_Player.prototype.locate || Game_CharacterBase.prototype.locate;
+    var _Game_Player_locate = Game_Player.prototype.locate ||
+        (typeof Game_CharacterBase !== 'undefined' && Game_CharacterBase.prototype.locate) ||
+        function() {};
     Game_Player.prototype.locate = function(x, y) {
         _Game_Player_locate.call(this, x, y);
         clearStridePlan(this);
     };
 
     // Combine #27 committed turn landing with #25 float-dust arrival snap.
-    var _Game_Player_updateMove = Game_Player.prototype.updateMove || Game_CharacterBase.prototype.updateMove;
+    var _Game_Player_updateMove = Game_Player.prototype.updateMove ||
+        (typeof Game_CharacterBase !== 'undefined' && Game_CharacterBase.prototype.updateMove) ||
+        function() {};
     Game_Player.prototype.updateMove = function() {
         var commit = this._arpgTurnCommit;
         if (!commit) {
@@ -3896,14 +3954,21 @@
             if (pr.removed) continue;
             activeUids[pr.uid] = true;
             var psp = this._arpgVfxSprites[pr.uid];
+            var paintKey = (pr.kind || '') + '|' + (pr.color || '') + '|' + (pr.core || '');
             if (!psp) {
                 psp = new Sprite(this.createProjectileBitmap(pr));
                 psp._ownsBitmap = true;
+                psp._paintKey = paintKey;
                 psp.anchor.x = 0.5;
                 psp.anchor.y = 0.5;
                 psp.rotation = pr.angle || 0;
                 this._arpgVfxSprites[pr.uid] = psp;
                 this._arpgLayer.addChild(psp);
+            } else if (psp._paintKey !== paintKey) {
+                var previous = psp.bitmap;
+                psp.bitmap = this.createProjectileBitmap(pr);
+                psp._paintKey = paintKey;
+                if (previous && typeof previous.destroy === 'function') previous.destroy();
             }
             psp.x = this.worldToScreenX(pr.x);
             psp.y = this.worldToScreenY(pr.y) - 12;
@@ -4051,7 +4116,7 @@
         if (!this.visible) return;
         var actor = getHeroActor();
         var spell = $gameSystem ? $gameSystem.getCurrentArpgSpell() : null;
-        var potCount = ($gameParty && $dataItems) ? ($gameParty.numItems($dataItems[1]) + $gameParty.numItems($dataItems[2]) + ($dataItems[12] ? $gameParty.numItems($dataItems[12]) : 0)) : 0;
+        var potCount = countArpgRecoveryItems();
         var weapon = (actor && actor.weapons && actor.weapons()[0]) ? actor.weapons()[0].name : '无';
         var sh = getEquippedShieldInfo(actor);
         var combo = $gameMap ? ($gameMap._arpgCombo || 0) : 0;
@@ -4127,7 +4192,7 @@
         var weapon = actor.weapons && actor.weapons()[0];
         var sh = getEquippedShieldInfo(actor);
         var spell = $gameSystem ? $gameSystem.getCurrentArpgSpell() : null;
-        var potCount = ($gameParty && $dataItems) ? ($gameParty.numItems($dataItems[1]) + $gameParty.numItems($dataItems[2]) + ($dataItems[12] ? $gameParty.numItems($dataItems[12]) : 0)) : 0;
+        var potCount = countArpgRecoveryItems();
         bmp.fontSize = 12;
         this.drawMiniIcon(weapon ? weapon.iconIndex : 0, rx, 67, 14);
         this.changeTextColor('#ffd18d');
