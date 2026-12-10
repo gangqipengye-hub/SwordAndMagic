@@ -7,7 +7,7 @@
   "tools/playtest_sluice_chapter.py": "a57ef451dcf9518d933ee25bd85ae2d5ef04f6933671b29396776c394f41fbbe",
   "game/js/plugins/ArchiveSearchlights.js": "9069ba0d30585d70becd74d784117f217862bfafb2b299819c1df33d62ba6a9d",
   "game/js/plugins/SimpleQuestTracker.js": "a61f0117b824bedd4cf26a5eb5d1ced2a8e5398d4e03bbde2ed94ee5d9c87248",
-  "game/js/plugins/ZeldaActionRPG.js": "9944d3fa597f926256cb322735a9352068f5c9cf4fb61f44eef16ba4c0c6ebc2",
+  "game/js/plugins/ZeldaActionRPG.js": "a0b40c9e7ec7e67ae31230ad5cd8b8a6ae05bbf925033a96094b694bc6210370",
   "剧本-那晚没有钟声.md": "c2fbb3cf00b3e4c8263f11aacb91e43e65c551ffd7c069135869d13c10d5dba0",
   "剧本-王都回执.md": "778043b09bcdb9e18699ccdc8614bca4424da4a40cc801df21942bb2792970d4",
   "剧本-落闸人.md": "db8669ec080efb04d95247b89f3a1376fd83c6944bb5f3e32eed8dd463db6fd3",
@@ -54,5 +54,8 @@
   "tools/test_sword_cadence_projectiles.js": "15639250e16c45e5aed3f19645cc41a11a58c56722cad88da989b44e54331465",
   "tools/test_sword_cadence_projectiles.py": "14579dd3f183cca22bfe32b005f0b6b44e89f5c30f1e6daee206f8eeb44b5680",
   "tools/test_touch_input_sync.js": "a894caeaa44d27b61b16937bcf549fab7983621c80fbb39971a5d5be93c389b0",
-  "tools/test_touch_input_sync.py": "128e41b9f8e0b364844ec869eedc44fac8b9f7764cdaf0a21b78d4079484aa50"
+  "tools/test_touch_input_sync.py": "128e41b9f8e0b364844ec869eedc44fac8b9f7764cdaf0a21b78d4079484aa50",
+  "tools/test_plugin_bugfixes.js": "be43eb33a590f2c0bf2092953f563e6394c49a033278adbe4943c679a4c9cc1b",
+  "tools/test_combat_depth_polish.js": "0b815202b8da3b08df99fa058d7d2927b80cf3fd359bb05f492e110e5f44171a",
+  "tools/test_combat_depth_polish.py": "7f279d4396e1061fdea7398b62416061e4a296a807d0ad8ae78e4e383daa799e"
 }

@@ -646,6 +646,7 @@
             burnTimer: 0,
             burnTick: 0,
             hurtFlash: 0,
+            wallSlamFrames: 0,
             recoil: 0,
             recoilX: 0,
             recoilY: 0,
@@ -1103,6 +1104,7 @@
         if (st.knockback) return;
 
         if (st.hurtFlash > 0) st.hurtFlash--;
+        if (st.wallSlamFrames > 0) st.wallSlamFrames--;
         if (st.recoil > 0) st.recoil--;
         if (st.attackCd > 0) st.attackCd--;
         if (st.slowTimer > 0) st.slowTimer--;
@@ -2211,7 +2213,21 @@
         var dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 6 : 4) : (dy > 0 ? 2 : 8);
         // A foe already mid-step used to skip the shove. Plant them, then send one tile.
         plantArpgEnemy(ev);
-        if (!ev.canPass(ev.x, ev.y, dir)) return;
+        var step = dirVec(dir);
+        if (!ev.canPass(ev.x, ev.y, dir)) {
+            var st = ev._arpg;
+            if (typeof this.spawnArpgSparks === 'function') {
+                this.spawnArpgSparks(ev._realX + step.x * 0.35, ev._realY + step.y * 0.35, 10, ['#ffd700', '#ffffff', '#ff6644'], 0.11);
+            }
+            if (typeof AudioManager !== 'undefined' && AudioManager && typeof AudioManager.playSe === 'function') {
+                AudioManager.playSe({ name: 'Blow1', pan: 0, pitch: 95, volume: 85 });
+            }
+            this._arpgShakeFrames = Math.max(this._arpgShakeFrames || 0, 6);
+            this._arpgShakeMag = Math.max(this._arpgShakeMag || 0, 4);
+            st.stunTimer = Math.max(st.stunTimer || 0, SWORD_HITSTUN + 2);
+            st.wallSlamFrames = 6;
+            return;
+        }
         var previousSpeed = ev._arpg.knockback ? ev._arpg.knockback.previousSpeed : ev._moveSpeed;
         ev.setMoveSpeed(KNOCKBACK_SPEED);
         ev.moveStraight(dir);
@@ -2220,7 +2236,6 @@
             else ev.setMoveSpeed(previousSpeed);
             return;
         }
-        var step = dirVec(dir);
         ev._arpg.knockback = {
             ox: ev._realX,
             oy: ev._realY,
@@ -2807,6 +2822,15 @@
                 $gameMap._arpgChargeFrames++;
                 if ($gameMap._arpgChargeFrames === 26) {
                     AudioManager.playSe({ name: 'Flash1', pan: 0, pitch: 130, volume: 75 });
+                    if ($gameMap._arpgRings && typeof $gameMap.spawnShockwaveRing === 'function') {
+                        $gameMap.spawnShockwaveRing($gamePlayer._realX, $gamePlayer._realY, 0.9, '#ffd700');
+                    }
+                    if ($gameMap._arpgParticles && typeof $gameMap.spawnArpgSparks === 'function') {
+                        $gameMap.spawnArpgSparks($gamePlayer._realX, $gamePlayer._realY, 6, ['#ffd700', '#ffffff'], 0.08);
+                    }
+                    if ($gameMap._arpgPopups && typeof $gameMap.spawnArpgPopup === 'function') {
+                        $gameMap.spawnArpgPopup($gamePlayer._realX, $gamePlayer._realY - 0.9, '旋风就绪!', '#ffd700');
+                    }
                 }
             } else if (!holdingCharge) {
                 if ($gameMap._arpgChargeFrames >= 26) $gameTemp._arpgQueuedSword = 'spin';
@@ -2821,6 +2845,11 @@
         $gameTemp._arpgQueuedSword = null;
         if (attack === 'spin') {
             $gameTemp._arpgDodgeSlash = false;
+            var spinDir = $gameTemp._arpgTurnDirection || $gamePlayer.getInputDirection();
+            if (spinDir) {
+                $gamePlayer.setDirection(spinDir);
+                $gameTemp._arpgTurnDirection = 0;
+            }
             $gameMap.performHeroSpinAttack();
         } else {
             // The next walking turn can aim a strike before the current stride settles.
@@ -3374,17 +3403,18 @@
                 : Math.max(startA, curTheta - 1.0);
             var ccw = tailA > curTheta;
             var coreCcw = coreTail > curTheta;
+            var radScale = sl.scale || 1;
 
             ctx.beginPath();
-            ctx.arc(0, 0, 42, tailA, curTheta, ccw);
-            ctx.arc(0, 0, 29, curTheta, tailA, !ccw);
+            ctx.arc(0, 0, 42 * radScale, tailA, curTheta, ccw);
+            ctx.arc(0, 0, 29 * radScale, curTheta, tailA, !ccw);
             ctx.closePath();
             ctx.fillStyle = sl.color || '#ff3b5c';
             ctx.fill();
 
             ctx.beginPath();
-            ctx.arc(0, 0, 40, coreTail, curTheta, coreCcw);
-            ctx.arc(0, 0, 35, curTheta, coreTail, !coreCcw);
+            ctx.arc(0, 0, 40 * radScale, coreTail, curTheta, coreCcw);
+            ctx.arc(0, 0, 35 * radScale, curTheta, coreTail, !coreCcw);
             ctx.closePath();
             ctx.fillStyle = sl.core || '#ffffff';
             ctx.fill();
