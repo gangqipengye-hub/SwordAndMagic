@@ -116,12 +116,10 @@ function createHarness(pluginFile) {
     };
     Object.defineProperty(Game_CharacterBase.prototype, "x", {
         get() { return this._x; },
-        set(v) { this._x = v; },
         configurable: true,
     });
     Object.defineProperty(Game_CharacterBase.prototype, "y", {
         get() { return this._y; },
-        set(v) { this._y = v; },
         configurable: true,
     });
 
