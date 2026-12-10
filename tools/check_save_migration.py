@@ -245,25 +245,54 @@ def relay_solution():
 
 
 def quest_blocks(text):
-    quest_id = re.search(r"var WATERWORKS_QUEST_ID = (\d+);", text)
+    consts = {name: int(value) for name, value in re.findall(r"var\s+([A-Z0-9_]+)\s*=\s*(\d+);", text)}
+    lists = {
+        name: [int(part) for part in body.split(",") if part.strip()]
+        for name, body in re.findall(r"var\s+([A-Z0-9_]+)\s*=\s*\[([0-9,\s]+)\];", text)
+    }
+    quest_id = consts.get("WATERWORKS_QUEST_ID")
     if quest_id is None:
         raise AssertionError("SimpleQuestTracker.js has no waterworks quest id")
-    normalized = text.replace("id: WATERWORKS_QUEST_ID", "id: " + quest_id.group(1))
+    normalized = text.replace("id: WATERWORKS_QUEST_ID", "id: " + str(quest_id))
     parts = re.split(r"\n\s*\{\s*\n\s*id:\s*", normalized)
     blocks = {}
     for part in parts[1:]:
         number = int(re.match(r"(\d+)", part).group(1))
-        blocks[number] = part
+        blocks[number] = (part, consts, lists)
     last = max(blocks)
-    blocks[last] = blocks[last].split("];", 1)[0]
+    blocks[last] = (blocks[last][0].split("];", 1)[0], consts, lists)
     return blocks
 
 
-def quest_ids(block):
-    switches = {int(value) for value in re.findall(r"\$gameSwitches\.value\((\d+)\)", block)}
-    variables = {int(value) for value in re.findall(r"\$gameVariables\.value\((\d+)\)", block)}
-    accept = int(re.search(r"acceptSwitch:\s*(\d+)", block).group(1))
-    complete = int(re.search(r"completeSwitch:\s*(\d+)", block).group(1))
+def resolve_quest_id(expr, consts, lists):
+    expr = expr.strip()
+    if expr.isdigit():
+        return int(expr)
+    if expr in consts:
+        return consts[expr]
+    indexed = re.fullmatch(r"([A-Z0-9_]+)\[(\d+)\]", expr)
+    if indexed and indexed.group(1) in lists:
+        return lists[indexed.group(1)][int(indexed.group(2))]
+    raise AssertionError(f"Unresolved SimpleQuestTracker constant: {expr}")
+
+
+def quest_ids(entry):
+    block, consts, lists = entry
+    switches = {
+        resolve_quest_id(expr, consts, lists)
+        for expr in re.findall(r"\$gameSwitches\.value\(([^)]+)\)", block)
+    }
+    for name in re.findall(r"countSwitches\(([A-Z0-9_]+)\)", block):
+        switches.update(lists[name])
+    variables = {
+        resolve_quest_id(expr, consts, lists)
+        for expr in re.findall(r"\$gameVariables\.value\(([^)]+)\)", block)
+    }
+    if "filledSlots()" in block:
+        first_slot = consts["FIRST_SLOT"]
+        variables.update(range(first_slot, first_slot + consts["SLOT_COUNT"]))
+    accept = resolve_quest_id(re.search(r"acceptSwitch:\s*([A-Z0-9_]+)", block).group(1), consts, lists)
+    complete = resolve_quest_id(re.search(r"completeSwitch:\s*([A-Z0-9_]+)", block).group(1), consts, lists)
     for group in re.findall(r"\[(\d+(?:\s*,\s*\d+)+)\]\s*\.filter", block):
         if "$gameVariables.value(id)" not in block:
             raise AssertionError("numeric filter is not reading a variable")
@@ -667,7 +696,7 @@ class SaveMigrationContract(unittest.TestCase):
         self.assertEqual(accept, story.ACCEPTED)
         self.assertEqual(complete, story.CLOSED)
         self.assertEqual(switches, {
-            story.ACCEPTED, story.OPENED, story.ROSTER, story.WHEEL, story.CORD,
+            story.ACCEPTED, story.BLED, story.OPENED, story.ROSTER, story.WHEEL, story.CORD,
             story.VERIFIED, story.CLOSED,
         })
         self.assertEqual(variables, set())
@@ -689,7 +718,7 @@ class SaveMigrationContract(unittest.TestCase):
 
         switches, variables, accept, complete = ids(15)
         self.assertEqual((accept, complete), (bridge.STARTED, bridge.FINISHED))
-        self.assertEqual(switches, set(range(bridge.STARTED, bridge.RULE_READ + 1)) - {bridge.SIDING})
+        self.assertEqual(switches, set(range(bridge.STARTED, bridge.RULE_READ + 1)))
         self.assertEqual(variables, {story.DECISION, bridge.WORK_POS})
 
         switches, variables, accept, complete = ids(8)
@@ -697,7 +726,7 @@ class SaveMigrationContract(unittest.TestCase):
             story.CLOSED, mainline.ROUTE_DONE, mainline.HEARING_STARTED, mainline.SWORD_GUARD,
             mainline.LAMP_GUARD, mainline.SERVICE_BOLT, mainline.SPIKES_OFF,
         })
-        self.assertEqual(variables & set(self.variables), {story.DECISION})
+        self.assertEqual(variables & set(self.variables), {story.DECISION, mainline.FLOW})
         self.assertEqual({accept, complete, 46, 47, 49, 50}, {43, 52, 46, 47, 49, 50})
         for base_id in (accept, complete, 46, 47, 49, 50, mainline.FINAL_BOSS, mainline.SIDE_WALL):
             self.assertNotIn(base_id, self.switches)
@@ -724,7 +753,7 @@ class SaveMigrationContract(unittest.TestCase):
         parked = active_page(docket, opened, {})
         self.assertFalse(any(cmd["code"] == 102 for cmd in parked["list"]))
 
-        case = named(self.maps["guild"], "北堤医棚案卷")
+        case = named(self.maps["guild"], "北堤案卷")
         for label, route in (("持勘误附页去接运坡", mainline.PUBLIC), ("带三站回条去联络亭", mainline.SEALED)):
             index, page = pages_with_choice(case, label)[0]
             cond = page["conditions"]

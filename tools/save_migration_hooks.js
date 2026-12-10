@@ -312,6 +312,8 @@ function runRelay(root, req) {
       extractStatement(src, "var LOADED = "),
       "var PORTS = " + ports + ";",
       extractStatement(src, "var SPACING = "),
+      src.includes("var PORT_BITS = ") ? extractStatement(src, "var PORT_BITS = ") : "",
+      src.includes("var PORT_MASK = ") ? extractStatement(src, "var PORT_MASK = ") : "",
       extractAt(src, "function meta(event)"),
       extractAt(src, "function ring(name)"),
       extractAt(src, "function cableNodes(map)"),
